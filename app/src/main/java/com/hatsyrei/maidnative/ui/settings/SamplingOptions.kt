@@ -27,10 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -244,11 +246,12 @@ internal fun SlimSlider(
     steps: Int = 0,
 ) {
     val colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+    // Material3 1.5 keeps thumb/track slots only on the SliderState overload.
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    SideEffect { state.value = value }
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
-        valueRange = valueRange,
-        steps = steps,
         modifier = modifier,
         colors = colors,
         thumb = {

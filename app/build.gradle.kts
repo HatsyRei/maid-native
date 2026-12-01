@@ -8,10 +8,12 @@ plugins {
 // expects; build.sh signs it with apksigner.
 android {
     namespace = "com.hatsyrei.maidnative"
-    // 37 is the floor imposed by markdown-renderer since 0.43.0. targetSdk stays at 36
-    // deliberately: compiling against newer APIs is independent of opting in to
-    // new runtime behavior.
-    compileSdk = 37
+    // 37.1+ is the floor imposed by Compose 1.13 (37 by markdown-renderer since 0.43.0).
+    // targetSdk stays at 36 deliberately: compiling against newer APIs is independent
+    // of opting in to new runtime behavior.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.hatsyrei.maidnative"
