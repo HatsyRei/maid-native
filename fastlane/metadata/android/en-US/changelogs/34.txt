@@ -1,0 +1,3 @@
+- The model picker's search no longer keeps the screen redrawing while it has focus, and long model lists are only measured when the picker opens.
+- The app's own code is now compiled ahead of time on install, for faster starts and smoother chats.
+- Updated build tools and libraries (Gradle 9.9.3, Android Gradle Plugin 9.5.3, Compose BOM 2026.11.01, Lifecycle 2.11.1).

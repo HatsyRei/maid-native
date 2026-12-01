@@ -20,8 +20,8 @@ android {
         // 28: release APKs carry only a v3 signature (see build.sh).
         minSdk = 28
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.11.2"
+        versionCode = 34
+        versionName = "1.11.3"
 
         // androidx.graphics and DataStore ship small native libs; only arm64 devices are targeted.
         ndk {
