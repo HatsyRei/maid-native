@@ -448,3 +448,21 @@ Signed release APK (arm64-v8a) grew ≈1.3 MB → **≈2.0 MB**, attributable to
 
 **Verified on-device 2026-07-29** on two handsets, **Android 11 (API 30)** and **Android 16**, spanning the pre- and post-`StreamingMarkdownState` platform range that matters to us — API 30 also exercises the non-platform-splash path noted in §4.5. No streaming-render regressions observed, so the upstream caveats above have not bitten in practice.
 
+## 11.3 Efficiency, battery and APK audit (2026-12-01)
+
+Static review of everything since the 2026-11-02 trim (tinted surfaces, avatar sizing, reply prefill, model-list sizing, MCP), plus a dex breakdown of the release APK with `apkanalyzer dex packages --proguard-mappings`. Signed release APK **2,012,550** bytes, `classes.dex` 96% of it (3.1 MB raw: Compose 1.66 MB, app 299 KB).
+
+### Fixed
+
+- [x] **Model search polled every frame.** `ModelSearchField` ran a `withFrameNanos` loop for as long as the search field had focus, so the app drew a frame at the full display refresh rate even with nothing moving. It now re-reads the visible frame only when the keyboard's `WindowInsets.ime` changes, watching both the activity's and the popup's insets because which window hears about the keyboard depends on the Android version. **Needs an on-device check** (no device was attached): with the keyboard opening and closing, the menu must still re-fit above it.
+- [x] **Model names measured at launch.** `ModelSelector` measured every model name on the main thread as soon as the models arrived, menu open or not (noticeable with OpenRouter-sized lists). Measurement now waits for the first open; the menu already snapped to its full width on opening, so nothing visible changes.
+- [x] **App baseline profile.** Only the libraries' profiles were bundled, so the app's own code (chat path included) ran interpreted or JIT-compiled at first. `app/src/main/baseline-prof.txt` now covers the whole app package with two wildcard rules, which AGP rewrites through R8's mapping: app entries in the binary profile went from 47 to 901, and all 377 app classes in the dex are covered. `classes.dex` is byte-identical with or without it, the APK grows by 400 bytes, and three R8 reruns produced the same `baseline.prof`, so F-Droid's reproducible build is unaffected.
+
+Net unsigned APK: `2,002,774` → `2,002,686` bytes. `testDebugUnitTest`, `lintDebug` and `assembleRelease` pass.
+
+### Assessed, not changed
+
+- **Coil (~123 KB raw dex, ~60 KB in the APK).** Used only as the markdown image transformer. It runs through Coil's unconfigured singleton loader, so it brings its own OkHttp client and disk cache and skips `Http.client`'s pool, the https→http redirect block and the "Allow HTTP" rule. `androidx.exifinterface` (23 KB) is pulled in only by Coil; the app uses the framework class. A small in-house `ImageTransformer` on `Http.client` would remove both. Deferred.
+- **`EmojiCompatInitializer`.** Runs at each launch through `androidx.startup` and costs 11 KB of dex; removing it would show newer emoji as missing-glyph boxes on older Android versions. Kept.
+- **Minor.** The audio preview's `MediaPlayer.prepare()` runs on the main thread (local file), and MCP tool schemas are re-parsed from JSON every tool round. Both are cheap.
+- **Checked and fine.** Streaming publishes only when tokens arrive; presets and MCP servers decode only on a real edit; sampling writes once on confirm; the avatar slider writes once per step; avatars and thumbnails are decoded once and cached; the audio position poll stops on pause and `ON_STOP`. `_COROUTINE._BOUNDARY` (19 KB) is only where R8 merged static helpers.

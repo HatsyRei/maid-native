@@ -8,8 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -85,16 +87,21 @@ internal fun ModelSelector(
 ) {
     if (models.isEmpty()) return
     var open by remember { mutableStateOf(false) }
+    // Stays set after closing, so the menu keeps its width through the exit animation.
+    var opened by remember { mutableStateOf(false) }
     val query = rememberTextFieldState()
     // Re-keys the position provider so the popup re-places itself when the keyboard moves.
     var visibleBottom by remember { mutableIntStateOf(0) }
     val hostView = LocalView.current
+    // Read here, in the activity's composition: the popup's own WindowInsets track its window.
+    val hostIme = WindowInsets.ime
     val placeholder = stringResource(R.string.chat_select_model)
     val label = selected.ifEmpty { placeholder }
     Box {
         Surface(
             onClick = {
                 query.clearText()
+                opened = true
                 open = true
             },
             shape = RoundedCornerShape(24.dp),
@@ -121,10 +128,16 @@ internal fun ModelSelector(
         val shown = remember(models, text) { filterModels(models, text) }
         val optionStyle = MaterialTheme.typography.titleSmall
         val measurer = rememberTextMeasurer()
+        // Measuring every name is a main-thread pass over the whole list, so it waits
+        // for the first open rather than running as soon as the models arrive.
         val textWidths = remember(models, optionStyle, measurer) {
-            models.associateWith { measurer.measure(it, optionStyle, maxLines = 1).size.width }
+            lazy(LazyThreadSafetyMode.NONE) {
+                models.associateWith { measurer.measure(it, optionStyle, maxLines = 1).size.width }
+            }
         }
-        val widestPx = remember(shown, textWidths) { shown.maxOfOrNull { textWidths.getValue(it) } ?: 0 }
+        val widestPx = remember(shown, textWidths, opened) {
+            if (opened) shown.maxOfOrNull { textWidths.value.getValue(it) } ?: 0 else 0
+        }
         val density = LocalDensity.current
         val gapPx = with(density) { 4.dp.roundToPx() }
         val maxMenuWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - MENU_MARGIN * 2
@@ -155,7 +168,7 @@ internal fun ModelSelector(
                 }
                 .heightIn(max = 320.dp),
             header = if (models.size > SEARCH_THRESHOLD) {
-                { ModelSearchField(query, hostView, onFrameChange = { visibleBottom = it }) }
+                { ModelSearchField(query, hostView, hostIme, onFrameChange = { visibleBottom = it }) }
             } else {
                 null
             },
@@ -197,19 +210,27 @@ internal fun filterModels(models: List<String>, query: String): List<String> {
     return models.filter { model -> terms.all { model.contains(it, ignoreCase = true) } }
 }
 
-// The popup only re-fits to the visible frame when its own size changes, and nothing signals the
-// keyboard moving that frame reliably, so poll it while focused.
+// The popup only re-fits to the visible frame when its own size changes, so the frame is
+// re-read whenever the keyboard's inset moves. Both windows' insets are watched, since
+// which of them hears about the keyboard varies by Android version; polling every frame
+// instead kept the app rendering at full refresh rate for as long as the field had focus.
 @Composable
-private fun ModelSearchField(state: TextFieldState, hostView: View, onFrameChange: (Int) -> Unit) {
+private fun ModelSearchField(
+    state: TextFieldState,
+    hostView: View,
+    hostIme: WindowInsets,
+    onFrameChange: (Int) -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val popupView = LocalView.current
+    val popupIme = WindowInsets.ime
+    val density = LocalDensity.current
     val frameChanged by rememberUpdatedState(onFrameChange)
-    LaunchedEffect(focused) {
+    LaunchedEffect(focused, density) {
         if (!focused) return@LaunchedEffect
         val frame = Rect()
         var bottom = -1
-        while (true) {
-            withFrameNanos { }
+        snapshotFlow { hostIme.getBottom(density) to popupIme.getBottom(density) }.collect {
             hostView.getWindowVisibleDisplayFrame(frame)
             if (frame.bottom != bottom) {
                 bottom = frame.bottom

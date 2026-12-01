@@ -1,0 +1,5 @@
+# The app's own code, which no library profile covers, so ART compiles it ahead
+# of time instead of interpreting and JIT-compiling the chat path on each launch.
+# AGP rewrites these rules through R8's mapping; the libraries ship their own.
+HSPLcom/hatsyrei/maidnative/**->**(**)**
+Lcom/hatsyrei/maidnative/**;
