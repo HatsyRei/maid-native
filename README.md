@@ -14,22 +14,17 @@ server.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/HatsyRei/maid-native?style=for-the-badge&color=orange)](https://github.com/HatsyRei/maid-native/releases)
 
-<table align="center">
-<tr>
-<td width="25%"><a href="docs/screenshots/chat-multimodal.png"><img src="docs/screenshots/chat-multimodal.png" width="100%" alt="Chat with an image attachment, a Markdown reply and its generation-stats footnote" /></a></td>
-<td width="25%"><a href="docs/screenshots/drawer.png"><img src="docs/screenshots/drawer.png" width="100%" alt="Chat drawer with saved conversations, a New chat action and an overflow menu" /></a></td>
-<td width="25%"><a href="docs/screenshots/settings-endpoint.png"><img src="docs/screenshots/settings-endpoint.png" width="100%" alt="Endpoint, model, sampling, penalty, tools, MCP and thinking settings" /></a></td>
-<td width="25%"><a href="docs/screenshots/settings-theme.png"><img src="docs/screenshots/settings-theme.png" width="100%" alt="App language, accent, composer background and profile settings" /></a></td>
-</tr>
-<tr>
-<td align="center"><sub><b>Multimodal chat</b></sub></td>
-<td align="center"><sub><b>Chat drawer</b></sub></td>
-<td align="center"><sub><b>Endpoint &amp; model</b></sub></td>
-<td align="center"><sub><b>Personalisation</b></sub></td>
-</tr>
-</table>
+<a href="https://f-droid.org/packages/com.hatsyrei.maidnative/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80"></a>
 
-<sub>Click any screenshot to view it full size.</sub>
+<p align="center">
+<a href="docs/screenshots/chat-multimodal.png"><img src="docs/screenshots/chat-multimodal.png" width="23%" title="Multimodal chat" alt="Chat with an image attachment, a Markdown reply and its generation-stats footnote" /></a>
+<a href="docs/screenshots/drawer.png"><img src="docs/screenshots/drawer.png" width="23%" title="Chat drawer" alt="Chat drawer with saved conversations, a New chat action and an overflow menu" /></a>
+<a href="docs/screenshots/settings-endpoint.png"><img src="docs/screenshots/settings-endpoint.png" width="23%" title="Endpoint &amp; model" alt="Endpoint, model, sampling, penalty, tools, MCP and thinking settings" /></a>
+<a href="docs/screenshots/settings-theme.png"><img src="docs/screenshots/settings-theme.png" width="23%" title="Personalisation" alt="App language, accent, composer background and profile settings" /></a>
+</p>
+
+<sub>Multimodal chat · Chat drawer · Endpoint &amp; model · Personalisation<br />
+Click any screenshot to view it full size.</sub>
 
 </div>
 
@@ -142,16 +137,16 @@ independently.
 ## Prerequisites
 
 - Android SDK (`ANDROID_HOME` set, or a `local.properties` with `sdk.dir=...`).
-  Requires platform `android-37` (compileSdk; targetSdk is 36) and a matching
-  build-tools release.
+  Requires platform `android-37.2` (compileSdk 37 at minor API level 2;
+  targetSdk is 36) and a matching build-tools release.
 - JDK 21 (used locally at `~/.local/jdks/jdk-21`). Note that `JAVA_HOME` must
   point at a **JDK**, not a JRE — if `./gradlew` is invoked directly with a JRE
   on `PATH` the build fails; `build.sh` handles this for you.
 
-Gradle 9.9.0 is pinned by the wrapper in
+Gradle 9.9.3 is pinned by the wrapper in
 `gradle/wrapper/gradle-wrapper.properties`; the rest of the toolchain is pinned
-in `gradle/libs.versions.toml`: AGP 9.5.1, Kotlin 2.4.21, KSP 2.3.14, Compose
-BOM 2026.09.00. AGP 9 supplies
+in `gradle/libs.versions.toml`: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Compose
+BOM 2026.11.01. AGP 9 supplies
 built-in Kotlin support, so the `org.jetbrains.kotlin.android` plugin is not
 applied; the Kotlin and KSP plugin versions are declared on the root
 `buildscript` classpath instead.

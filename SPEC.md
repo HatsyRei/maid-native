@@ -47,8 +47,8 @@ Target: native Android (Kotlin + Jetpack Compose), Android-only, side-by-side wi
 
 ### Toolchain (prototype, verified locally)
 - JDK 21 (`~/.local/jdks/jdk-21`), compiling to JVM 17 bytecode (no separate toolchain provisioning).
-- Android SDK: compileSdk **37**, targetSdk **36**, minSdk **28** (raised from 26, the floor of `androidx.javascriptengine`, in 1.10.1: a v3-only signature, needed to carry the signing-key rotation lineage in a form F-Droid accepts, requires API 28). compileSdk is the floor imposed by markdown-renderer `0.46.0`; targetSdk is held at 36 deliberately, since compiling against newer APIs is independent of opting in to new runtime behaviour.
-- Gradle **9.9.0**, AGP **9.5.1**, Kotlin **2.4.21**, KSP **2.3.14**, Compose BOM **2026.09.00**, Room **2.8.5**, OkHttp **5.5.1**.
+- Android SDK: compileSdk **37.2** (`release(37) { minorApiLevel = 2 }`), targetSdk **36**, minSdk **28** (raised from 26, the floor of `androidx.javascriptengine`, in 1.10.1: a v3-only signature, needed to carry the signing-key rotation lineage in a form F-Droid accepts, requires API 28). compileSdk 37.1 is the floor imposed by Compose UI `1.13` (markdown-renderer `0.46.0` needs 37); targetSdk is held at 36 deliberately, since compiling against newer APIs is independent of opting in to new runtime behaviour.
+- Gradle **9.9.3**, AGP **9.5.3**, Kotlin **2.4.21**, KSP **2.3.14**, Compose BOM **2026.11.01**, Room **2.8.5**, OkHttp **5.5.1**.
 - AGP 9 supplies **built-in Kotlin**, so `org.jetbrains.kotlin.android` is no longer applied (it is incompatible with AGP 9's new DSL). AGP pins KGP/KSP to its own baseline, so our higher versions are declared on the root `buildscript` classpath (`kotlin-gradle-plugin`, `symbol-processing-gradle-plugin`).
 - `androidx.compose.material:material-icons-core` is now an explicit dependency; recent `material3` no longer brings it in transitively.
 - `applicationId = com.hatsyrei.maidnative` (distinct from `com.hatsyrei.maid`) → installs **side-by-side**.
@@ -252,6 +252,10 @@ Concrete bugs and visual-parity gaps noted while exercising the prototype on-dev
 ### Dependencies / tech debt
 Newest first.
 
+- [x] **Dependency refresh — 2026-12-01.** Gradle `9.9.0` → `9.9.3`, AGP `9.5.1` → `9.5.3`, Compose BOM `2026.09.00` → `2026.11.01` (Compose UI `1.13`, Material3 `1.5.0`), Lifecycle `2.11.0` → `2.11.1`. Everything else was already on the latest stable release.
+  - **compileSdk 37.2.** Compose UI `1.13` requires compileSdk 37.1 or later, so the build compiles against platform `android-37.2` via the minor-API-level DSL. targetSdk stays 36.
+  - **Slider.** Material3 `1.5.0` dropped the value-based `Slider` overload with `thumb`/`track` slots; `SlimSlider` now drives a `SliderState` (rebuilt when `steps`/`valueRange` change, synced to the caller's value in a `SideEffect`). Checked on-device.
+  - Debug, release (R8) and unit tests build clean. AGP 9.5.3 still bundles R8 `9.5.29`, which the `emitAbort` keep rule covers.
 - [x] **Dependency refresh — 2026-11-16.** AGP `9.5.0` → `9.5.1` again (undoing the 2026-11-10 rollback), KSP `2.3.12` → `2.3.14`. No source changes; debug, release (R8) and unit tests build clean. AGP 9.5.1 still bundles R8 `9.5.29`, which the `emitAbort` keep rule covers; run the repeated R8 check below before the next release.
 - [x] **R8 nondeterminism pinned — 2026-11-10.** R8 (`9.5.28` and `9.5.29`) sometimes narrows kotlinx-coroutines' `emitAbort` (and its `access$` accessor) parameter from `Continuation` to `ContinuationImpl`, run to run on identical inputs (about 1 in 8 locally, also with one CPU), so F-Droid's rebuild of 1.10.4 and 1.11.0 differed from the release APK. AGP was first rolled back to 9.5.0 (1.10.5); a keep rule in `proguard-rules.pro` then pinned both signatures (1.11.1). To check a release, re-run `:app:minifyReleaseWithR8 --rerun` several times and compare `classes.dex`.
 - [x] **Toolchain bump — 2026-11-10.** Gradle `9.8.2` → `9.9.0`, AGP `9.5.0` → `9.5.1`. No source changes; debug, release (R8) and unit tests build clean. Gradle 9.9 reports a plugin-side `Configuration.setVisible` deprecation (removal in Gradle 11); the build scripts do not call it.
