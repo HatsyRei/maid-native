@@ -25,6 +25,8 @@ import com.mikepenz.markdown.compose.LocalMarkdownComponents
 import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownText as PlainMarkdownText
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -123,6 +125,16 @@ private val LocalChatMarkdownStyle = staticCompositionLocalOf<ChatMarkdownStyle>
 
 // The renderer has no HTML support and silently drops HTML blocks; show their source instead.
 private val chatComponents: MarkdownComponents = markdownComponents(
+    codeFence = {
+        MarkdownCodeFence(it.content, it.node, style = it.typography.code, block = { code, lang, style ->
+            CopyableCode(code, lang, style)
+        })
+    },
+    codeBlock = {
+        MarkdownCodeBlock(it.content, it.node, style = it.typography.code, block = { code, lang, style ->
+            CopyableCode(code, lang, style)
+        })
+    },
     custom = { type, model ->
         if (type == MarkdownElementTypes.HTML_BLOCK) {
             PlainMarkdownText(

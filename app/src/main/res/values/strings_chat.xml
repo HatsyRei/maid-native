@@ -39,4 +39,6 @@
     <string name="chat_select_model">select a model</string>
     <string name="chat_no_matching_models">No matching models</string>
     <string name="chat_search_models">Search models</string>
+    <string name="code_copy">Copy code</string>
+    <string name="code_copied">Code copied</string>
 </resources>
