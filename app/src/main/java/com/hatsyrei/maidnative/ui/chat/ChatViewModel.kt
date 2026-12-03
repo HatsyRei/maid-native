@@ -38,11 +38,13 @@ import com.hatsyrei.maidnative.domain.tools.McpException
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.McpToolInfo
 import com.hatsyrei.maidnative.domain.tools.RunJavaScript
+import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.domain.tools.ToolCallStore
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
 import com.hatsyrei.maidnative.domain.tools.ToolPolicy
 import com.hatsyrei.maidnative.domain.tools.ToolText
 import com.hatsyrei.maidnative.domain.tools.Tools
+import com.hatsyrei.maidnative.domain.tools.WebSearch
 import com.hatsyrei.maidnative.domain.tools.linkedFiles
 import com.hatsyrei.maidnative.domain.tree.Mappings
 import com.hatsyrei.maidnative.domain.tree.MessageNode
@@ -197,6 +199,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kept out of [state] for the same reason as [presets]; a reply reads it when it starts. */
     val mcpServers: StateFlow<List<McpServer>> = settingsRepo.mcpServers
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Kept out of [state] for the same reason as [mcpServers]. */
+    val searchEngines: StateFlow<List<SearchEngine>> = settingsRepo.searchEngines
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Saved system prompts, read by Settings and by the chat's system prompt card. */
@@ -395,6 +401,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setSampling(value: Sampling) = viewModelScope.launch { settingsRepo.setSampling(value) }
     fun setToolPolicies(policies: Map<String, ToolPolicy>) =
         viewModelScope.launch { settingsRepo.setToolPolicies(policies) }
+
+    fun setSearchEngines(engines: List<SearchEngine>, active: String) =
+        viewModelScope.launch { settingsRepo.setSearchEngines(engines, active) }
 
     fun setMcpServers(servers: List<McpServer>) =
         viewModelScope.launch { guardCredentials { settingsRepo.setMcpServers(servers) } }
@@ -947,7 +956,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             emptyList()
         }
-        val builtIns = Tools.enabled(s.enabledTools)
+        val webSearch = if (WebSearch.name in s.enabledTools) {
+            WebSearch.of(WebSearch.active(searchEngines.value, s.searchEngine), s.allowCleartext)
+        } else {
+            emptyList()
+        }
+        val builtIns = Tools.enabled(s.enabledTools) + webSearch
         // What "Don't ask again" changes for each tool that asks.
         askTargets = buildMap {
             builtIns.filter { it.name in s.askTools }.forEach { put(it.name, AskTarget.Switch(it.name)) }

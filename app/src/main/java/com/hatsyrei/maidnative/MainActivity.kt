@@ -130,6 +130,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             setSampling = viewModel::setSampling,
             setToolPolicies = viewModel::setToolPolicies,
             setMcpServers = viewModel::setMcpServers,
+            setSearchEngines = viewModel::setSearchEngines,
             listMcpTools = viewModel::listMcpTools,
             scan = viewModel::scanEndpoint,
             resetScan = viewModel::resetScan,
@@ -192,11 +193,13 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
                     BackHandler { screen = Screen.Chat }
                     val presets by viewModel.presets.collectAsStateWithLifecycle()
                     val mcpServers by viewModel.mcpServers.collectAsStateWithLifecycle()
+                    val searchEngines by viewModel.searchEngines.collectAsStateWithLifecycle()
                     SettingsScreen(
                         state = state,
                         presets = presets,
                         promptPresets = promptPresets,
                         mcpServers = mcpServers,
+                        searchEngines = searchEngines,
                         actions = settingsActions,
                         onBack = { screen = Screen.Chat },
                     )

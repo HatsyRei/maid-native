@@ -5,6 +5,7 @@ import com.hatsyrei.maidnative.data.remote.Http
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType
 import okhttp3.Request
@@ -33,7 +34,7 @@ object FetchUrl : Tool {
     private const val MAX_CHARS = 50_000
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android) MaidNative"
 
-    private val client by lazy {
+    internal val client by lazy {
         Http.client.newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
@@ -67,10 +68,17 @@ object FetchUrl : Tool {
             ?: throw IllegalArgumentException("Not an http or https URL: $raw")
         val start = arguments.int("start", default = 0, range = 0..Int.MAX_VALUE)
         val maxChars = arguments.int("max_chars", default = DEFAULT_CHARS, range = 1..MAX_CHARS)
+        return get(url, "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5") {
+            read(it, start, maxChars, ::htmlToText)
+        }
+    }
+
+    /** GETs [url] and hands the response to [read] on OkHttp's thread; cancelling the coroutine cancels the call. */
+    internal suspend fun <T> get(url: HttpUrl, accept: String, read: (Response) -> T): T {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
-            .header("Accept", "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5")
+            .header("Accept", accept)
             .build()
         return suspendCancellableCoroutine { cont ->
             val call = client.newCall(request)
@@ -79,13 +87,18 @@ object FetchUrl : Tool {
                 override fun onFailure(call: Call, e: IOException) = cont.resumeWith(Result.failure(e))
 
                 override fun onResponse(call: Call, response: Response) =
-                    cont.resumeWith(runCatching { response.use { read(it, start, maxChars, ::htmlToText) } })
+                    cont.resumeWith(runCatching { response.use(read) })
             })
         }
     }
 
-    /** [toText] turns an HTML page into readable text; a parameter because android.text.Html is a stub in unit tests. */
-    internal fun read(response: Response, start: Int, maxChars: Int, toText: (String) -> String): String {
+    /** A response body read as text, up to [MAX_BYTES]. */
+    internal class Page(val text: String, val type: MediaType?, val capped: Boolean) {
+        val html: Boolean get() = type?.subtype in HTML_TYPES || (type == null && text.trimStart().startsWith("<"))
+    }
+
+    /** Throws for an error status or a body that isn't text. */
+    internal fun page(response: Response): Page {
         if (!response.isSuccessful) throw IOException("HTTP ${response.code} ${response.message}".trim())
         val body = response.body
         val type = body.contentType()
@@ -93,7 +106,14 @@ object FetchUrl : Tool {
         val source = body.source()
         val cut = source.request(MAX_BYTES + 1)
         val raw = String(source.buffer.readByteArray(minOf(source.buffer.size, MAX_BYTES)), type?.charset() ?: Charsets.UTF_8)
-        val html = type?.subtype in HTML_TYPES || (type == null && raw.trimStart().startsWith("<"))
+        return Page(raw, type, cut)
+    }
+
+    /** [toText] turns an HTML page into readable text; a parameter because android.text.Html is a stub in unit tests. */
+    internal fun read(response: Response, start: Int, maxChars: Int, toText: (String) -> String): String {
+        val page = page(response)
+        val raw = page.text
+        val html = page.html
 
         val out = JSONObject().put("url", response.request.url.toString())
         if (html) title(raw)?.let { out.put("title", toText(it)) }
@@ -103,7 +123,7 @@ object FetchUrl : Tool {
         out.put("content", content.substring(from, from + minOf(maxChars, content.length - from)))
         out.put("total_chars", content.length)
         // Only the first MAX_BYTES were read, so total_chars undercounts and the rest is out of reach.
-        if (cut) out.put("download_capped", true)
+        if (page.capped) out.put("download_capped", true)
         return out.toString()
     }
 
@@ -125,7 +145,7 @@ object FetchUrl : Tool {
 
     internal fun title(html: String): String? = TITLE.find(html)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
 
-    private fun htmlToText(html: String): String =
+    internal fun htmlToText(html: String): String =
         tidy(Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString().replace('\uFFFC', ' '))
 
     internal fun tidy(text: String): String =

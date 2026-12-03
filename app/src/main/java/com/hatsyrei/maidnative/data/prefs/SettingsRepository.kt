@@ -21,7 +21,9 @@ import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.Mcp
 import com.hatsyrei.maidnative.domain.tools.McpServer
+import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.domain.tools.ToolPolicy
+import com.hatsyrei.maidnative.domain.tools.WebSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,6 +79,8 @@ class SettingsRepository(private val context: Context) {
         val enabledTools: Set<String> = emptySet(),
         /** Of [enabledTools], those whose calls wait for the user's approval. */
         val askTools: Set<String> = emptySet(),
+        /** Id of the search engine `web_search` uses; see [WebSearch.active] for when it names none. */
+        val searchEngine: String = "",
         /**
          * Whether exports inline image and audio bytes. Off keeps the JSON
          * small, at the cost of those attachments not surviving the round trip.
@@ -142,6 +146,7 @@ class SettingsRepository(private val context: Context) {
             sampling = Sampling.decode(prefs[KEY_SAMPLING]),
             enabledTools = prefs[KEY_ENABLED_TOOLS] ?: emptySet(),
             askTools = prefs[KEY_ASK_TOOLS] ?: emptySet(),
+            searchEngine = prefs[KEY_SEARCH_ENGINE] ?: "",
             exportMedia = prefs[KEY_EXPORT_MEDIA] ?: true,
             accentColor = prefs[KEY_ACCENT] ?: 0,
             tintSurfaces = prefs[KEY_TINT_SURFACES] ?: false,
@@ -182,6 +187,13 @@ class SettingsRepository(private val context: Context) {
         .map { it[KEY_MCP_SERVERS] }
         .distinctUntilChanged()
         .map { decodeMcpServers(it) }
+        .flowOn(Dispatchers.IO)
+
+    /** Narrowed to the stored value first so unrelated writes don't re-parse the list. */
+    val searchEngines: Flow<List<SearchEngine>> = context.dataStore.data
+        .map { it[KEY_SEARCH_ENGINES] }
+        .distinctUntilChanged()
+        .map { WebSearch.decode(it) }
         .flowOn(Dispatchers.IO)
 
     /**
@@ -293,6 +305,14 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit {
             if (enabled.isEmpty()) it.remove(KEY_ENABLED_TOOLS) else it[KEY_ENABLED_TOOLS] = enabled
             if (ask.isEmpty()) it.remove(KEY_ASK_TOOLS) else it[KEY_ASK_TOOLS] = ask
+        }
+    }
+
+    /** The list and the active engine together, so deleting the active one never leaves a stale id half-written. */
+    suspend fun setSearchEngines(engines: List<SearchEngine>, active: String) {
+        context.dataStore.edit {
+            if (engines.isEmpty()) it.remove(KEY_SEARCH_ENGINES) else it[KEY_SEARCH_ENGINES] = WebSearch.encode(engines)
+            if (active.isEmpty()) it.remove(KEY_SEARCH_ENGINE) else it[KEY_SEARCH_ENGINE] = active
         }
     }
 
@@ -609,6 +629,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SCAN_PREFIX = intPreferencesKey("scan-prefix-length")
         private val KEY_ACTIVE_CHAT = stringPreferencesKey("active-chat")
         private val KEY_MCP_SERVERS = stringPreferencesKey("mcp-servers")
+        private val KEY_SEARCH_ENGINES = stringPreferencesKey("web-search-engines")
+        private val KEY_SEARCH_ENGINE = stringPreferencesKey("web-search-engine")
 
         private const val FIELD_ID = "id"
         private const val FIELD_NAME = "name"

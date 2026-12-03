@@ -32,6 +32,23 @@
     <string name="tool_policy_ask">询问</string>
     <string name="tool_policy_allow">允许</string>
 
+    <!-- Web search -->
+    <string name="tool_web_search">网页搜索</string>
+    <string name="tool_web_search_engine">使用 %1$s 搜索</string>
+    <string name="tool_web_search_no_engine">请先设置搜索引擎</string>
+    <string name="tool_web_search_http_off">%1$s · HTTP 已关闭</string>
+    <string name="tool_configure">配置</string>
+    <string name="search_engines">搜索引擎</string>
+    <string name="search_empty">添加搜索引擎的 URL，用 {query} 代替搜索词。</string>
+    <string name="search_add_engine">添加搜索引擎</string>
+    <string name="search_add_title">添加搜索引擎</string>
+    <string name="search_edit_title">编辑搜索引擎</string>
+    <string name="search_url">搜索 URL</string>
+    <string name="search_url_hint">{query} 会被替换为搜索词</string>
+    <string name="search_url_invalid">请输入包含 {query} 的 http 或 https URL</string>
+    <string name="search_delete_engine">删除搜索引擎</string>
+    <string name="search_delete_message">将删除“%1$s”。</string>
+
     <!-- MCP -->
     <string name="mcp_servers">MCP 服务器</string>
     <string name="mcp_empty">添加支持 Streamable HTTP 的模型上下文协议（MCP）服务器中的工具。</string>

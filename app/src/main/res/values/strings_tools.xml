@@ -37,6 +37,23 @@
     <string name="tool_policy_ask">Ask</string>
     <string name="tool_policy_allow">Allow</string>
 
+    <!-- Web search -->
+    <string name="tool_web_search">Web search</string>
+    <string name="tool_web_search_engine">Searches with %1$s</string>
+    <string name="tool_web_search_no_engine">Set up a search engine first</string>
+    <string name="tool_web_search_http_off">%1$s · HTTP is off</string>
+    <string name="tool_configure">Configure</string>
+    <string name="search_engines">Search engines</string>
+    <string name="search_empty">Add a search engine\'s URL, with {query} in place of the search terms.</string>
+    <string name="search_add_engine">Add engine</string>
+    <string name="search_add_title">Add search engine</string>
+    <string name="search_edit_title">Edit search engine</string>
+    <string name="search_url">Search URL</string>
+    <string name="search_url_hint">{query} is replaced by the search terms</string>
+    <string name="search_url_invalid">Enter an http or https URL containing {query}</string>
+    <string name="search_delete_engine">Delete search engine</string>
+    <string name="search_delete_message">\"%1$s\" will be removed.</string>
+
     <!-- MCP -->
     <string name="mcp_chip" translatable="false">MCP</string>
     <string name="mcp_chip_count" translatable="false">MCP · %1$d</string>

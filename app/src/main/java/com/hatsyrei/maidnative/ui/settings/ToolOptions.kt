@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -42,10 +45,12 @@ import com.hatsyrei.maidnative.domain.tools.FileTools
 import com.hatsyrei.maidnative.domain.tools.GetDatetime
 import com.hatsyrei.maidnative.domain.tools.RollDice
 import com.hatsyrei.maidnative.domain.tools.RunJavaScript
+import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.domain.tools.ToolEffect
 import com.hatsyrei.maidnative.domain.tools.ToolPolicy
 import com.hatsyrei.maidnative.domain.tools.ToolSwitch
 import com.hatsyrei.maidnative.domain.tools.Tools
+import com.hatsyrei.maidnative.domain.tools.WebSearch
 import com.hatsyrei.maidnative.ui.common.AppDialog
 import com.hatsyrei.maidnative.ui.icons.CasinoIcon
 import com.hatsyrei.maidnative.ui.icons.CodeIcon
@@ -83,6 +88,10 @@ internal fun ToolsChip(enabled: Set<String>, onClick: () -> Unit) {
 internal fun ToolsDialog(
     enabled: Set<String>,
     ask: Set<String>,
+    searchEngines: List<SearchEngine>,
+    searchEngine: String,
+    allowCleartext: Boolean,
+    onSaveSearchEngines: (engines: List<SearchEngine>, active: String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (Map<String, ToolPolicy>) -> Unit,
 ) {
@@ -99,13 +108,45 @@ internal fun ToolsDialog(
         )
     }
 
+    var configuringSearch by remember { mutableStateOf(false) }
+    // In place of this dialog, which stays composed underneath so the draft survives.
+    if (configuringSearch) {
+        SearchEnginesDialog(
+            engines = searchEngines,
+            active = searchEngine,
+            allowCleartext = allowCleartext,
+            onSave = onSaveSearchEngines,
+            onDismiss = { configuringSearch = false },
+        )
+        return
+    }
+
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tool_tools)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tools.switches.forEach { tool ->
-                    ToolRow(tool, policy = draft.getValue(tool.name)) { draft = draft + (tool.name to it) }
+                    val policy = draft.getValue(tool.name)
+                    if (tool == WebSearch) {
+                        val engine = WebSearch.active(searchEngines, searchEngine)
+                        ToolRow(
+                            tool,
+                            policy = policy,
+                            summary = when {
+                                engine == null -> stringResource(R.string.tool_web_search_no_engine)
+                                engine.cleartext && !allowCleartext ->
+                                    stringResource(R.string.tool_web_search_http_off, engine.name)
+                                else -> stringResource(R.string.tool_web_search_engine, engine.name)
+                            },
+                            // Only a problem once the model would be offered the tool.
+                            summaryError = policy != ToolPolicy.OFF &&
+                                (engine == null || (engine.cleartext && !allowCleartext)),
+                            onConfigure = { configuringSearch = true },
+                        ) { draft = draft + (tool.name to it) }
+                    } else {
+                        ToolRow(tool, policy = policy) { draft = draft + (tool.name to it) }
+                    }
                 }
             }
         },
@@ -118,13 +159,19 @@ internal fun ToolsDialog(
     )
 }
 
-/** A tool with its effects and an Off / Ask / Allow choice under it; [askEnabled] false greys out Ask. */
+/**
+ * A tool with its effects and an Off / Ask / Allow choice under it; [askEnabled] false greys out Ask.
+ * [onConfigure] adds a settings button beside the name.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ToolRow(
     tool: ToolSwitch,
     policy: ToolPolicy,
     askEnabled: Boolean = true,
+    summary: String = toolSummary(tool),
+    summaryError: Boolean = false,
+    onConfigure: (() -> Unit)? = null,
     onPolicy: (ToolPolicy) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -139,23 +186,38 @@ internal fun ToolRow(
             modifier = Modifier.padding(top = 2.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    toolLabel(tool),
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                tool.effects.forEach { EffectTag(it) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        toolLabel(tool),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    tool.effects.forEach { EffectTag(it) }
+                }
+                if (onConfigure != null) {
+                    // Small enough not to push the row taller than the name.
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                        IconButton(onClick = onConfigure, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.tool_configure),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
             }
             Text(
-                toolSummary(tool),
+                summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+                color = if (summaryError) colors.error else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -209,6 +271,7 @@ private fun toolIcon(tool: ToolSwitch): ImageVector = when (tool) {
     GetDatetime -> ScheduleIcon
     RollDice -> CasinoIcon
     FetchUrl -> LinkIcon
+    WebSearch -> Icons.Filled.Search
     RunJavaScript -> CodeIcon
     FileTools -> DescriptionIcon
     else -> Icons.Filled.Build
@@ -220,6 +283,7 @@ private fun toolLabel(tool: ToolSwitch): String = when (tool) {
     GetDatetime -> stringResource(R.string.tool_get_datetime)
     RollDice -> stringResource(R.string.tool_roll_dice)
     FetchUrl -> stringResource(R.string.tool_fetch_url)
+    WebSearch -> stringResource(R.string.tool_web_search)
     RunJavaScript -> stringResource(R.string.tool_run_javascript)
     FileTools -> stringResource(R.string.tool_files)
     else -> tool.label

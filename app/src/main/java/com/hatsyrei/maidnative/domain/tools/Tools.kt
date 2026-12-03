@@ -194,8 +194,8 @@ interface Tool : ToolSwitch {
 object Tools {
     val all: List<Tool> = listOf(GetDatetime, RollDice, FetchUrl, RunJavaScript)
 
-    /** File tools are built per chat, so they share one switch. */
-    val switches: List<ToolSwitch> = all + FileTools
+    /** File tools are built per chat, so they share one switch; web search needs the user's engine. */
+    val switches: List<ToolSwitch> = listOf(GetDatetime, RollDice, FetchUrl, WebSearch, RunJavaScript, FileTools)
 
     fun enabled(names: Set<String>): List<Tool> = all.filter { it.name in names }
 

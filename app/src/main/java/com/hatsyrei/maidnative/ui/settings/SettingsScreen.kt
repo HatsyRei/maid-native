@@ -70,6 +70,7 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.tools.McpServer
+import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.ui.chat.ChatUiState
 import com.hatsyrei.maidnative.ui.chat.ConfirmDialog
 import com.hatsyrei.maidnative.ui.chat.ModelSelector
@@ -83,6 +84,7 @@ fun SettingsScreen(
     presets: List<EndpointPreset>,
     promptPresets: List<PromptPreset>,
     mcpServers: List<McpServer>,
+    searchEngines: List<SearchEngine>,
     actions: SettingsActions,
     onBack: () -> Unit,
 ) {
@@ -394,6 +396,10 @@ fun SettingsScreen(
         ToolsDialog(
             enabled = state.settings.enabledTools,
             ask = state.settings.askTools,
+            searchEngines = searchEngines,
+            searchEngine = state.settings.searchEngine,
+            allowCleartext = state.settings.allowCleartext,
+            onSaveSearchEngines = actions.setSearchEngines,
             onDismiss = { showTools = false },
             onConfirm = {
                 showTools = false

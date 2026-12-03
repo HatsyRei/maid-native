@@ -68,7 +68,9 @@ Click any screenshot to view it full size.</sub>
   roller** (`2d6`, `1d20+5`, …) for tabletop sessions, **Fetch URL** (reads a
   web page or text file as plain text, local network included; the model
   pages through long content 8k characters at a time by default, choosing its
-  own offset and length) and **JavaScript** (runs code in a sandbox for exact
+  own offset and length), **Web search** (returns titles, links and snippets
+  from a search engine you add, such as your own SearXNG instance; no engine
+  is built in) and **JavaScript** (runs code in a sandbox for exact
   math and data work). Calls show inline as collapsible rows, and **Modify**
   can edit or remove a call's arguments and result. Each tool is **Off**,
   **Ask** or **Allow**: a call to an **Ask** tool waits in the chat with its

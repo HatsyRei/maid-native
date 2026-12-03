@@ -7,6 +7,7 @@ import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.McpToolInfo
+import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.domain.tools.ToolPolicy
 
 /**
@@ -25,6 +26,7 @@ class SettingsActions(
     val setSampling: (Sampling) -> Unit,
     val setToolPolicies: (Map<String, ToolPolicy>) -> Unit,
     val setMcpServers: (List<McpServer>) -> Unit,
+    val setSearchEngines: (engines: List<SearchEngine>, active: String) -> Unit,
     val listMcpTools: suspend (url: String, token: String) -> List<McpToolInfo>,
     val scan: (port: Int, prefixLength: Int) -> Unit,
     val resetScan: () -> Unit,
