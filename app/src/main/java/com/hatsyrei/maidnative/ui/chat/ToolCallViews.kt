@@ -1,5 +1,11 @@
 package com.hatsyrei.maidnative.ui.chat
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -123,6 +130,10 @@ private fun ApprovalRow(call: ToolCall, onApprove: (ids: List<String>, allow: Bo
 private fun ToolCallRow(call: ToolCall) {
     var expanded by remember(call.id) { mutableStateOf(false) }
     val running = call.result == null
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "toolCallArrow",
+    )
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -140,20 +151,28 @@ private fun ToolCallRow(call: ToolCall) {
                     )
                 } else {
                     Icon(
-                        if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        Icons.Filled.KeyboardArrowDown,
                         contentDescription = stringResource(
                             if (expanded) R.string.toolcall_hide_result else R.string.toolcall_show_result,
                         ),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .rotate(arrowRotation),
                     )
                 }
             }
-            if (expanded) {
-                if (call.arguments.isNotBlank() && call.arguments != "{}") {
-                    ToolDetail(label = stringResource(R.string.toolcall_arguments), text = call.arguments)
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            ) {
+                Column {
+                    if (call.arguments.isNotBlank() && call.arguments != "{}") {
+                        ToolDetail(label = stringResource(R.string.toolcall_arguments), text = call.arguments)
+                    }
+                    ToolDetail(label = stringResource(R.string.toolcall_result), text = call.result.orEmpty())
                 }
-                ToolDetail(label = stringResource(R.string.toolcall_result), text = call.result.orEmpty())
             }
         }
     }
