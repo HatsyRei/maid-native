@@ -10,7 +10,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -222,6 +226,29 @@ internal fun Modifier.tapMenuGestures(
             onTap = { tap() },
             onLongPress = { state.openAt(it) },
         )
+    }
+}
+
+/**
+ * A short tap inside an item that owns a [tapMenuGestures] parent. Unlike
+ * `clickable`, the down is left unconsumed so the parent still dims and opens
+ * its menu on long-press; only an up that lands before the long-press timeout
+ * (and wasn't claimed by a scroll) is consumed and counted as a tap.
+ */
+@Composable
+internal fun Modifier.tapThroughGesture(onTap: () -> Unit): Modifier {
+    val tap by rememberUpdatedState(onTap)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                waitForUpOrCancellation()
+            }
+            if (up != null) {
+                up.consume()
+                tap()
+            }
+        }
     }
 }
 
