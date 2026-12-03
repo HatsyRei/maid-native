@@ -28,12 +28,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -259,9 +262,9 @@ private fun AudioPane(attachment: Attachment) {
                     modifier = Modifier.size(72.dp),
                 )
                 Spacer(Modifier.height(24.dp))
-                Slider(
+                SeekBar(
                     value = position.toFloat().coerceIn(0f, duration.toFloat()),
-                    onValueChange = { value ->
+                    onSeek = { value ->
                         position = value.toInt()
                         active.seekTo(value.toInt())
                     },
@@ -307,6 +310,24 @@ private fun AudioPane(attachment: Attachment) {
             }
         }
     }
+}
+
+/**
+ * The playback position, on the [SliderState] overload Material3 1.5 keeps.
+ * [value] is pushed into the state on every composition so the position poll
+ * moves the thumb; [onSeek] reports drags and taps.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeekBar(
+    value: Float,
+    onSeek: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+) {
+    val state = remember(valueRange) { SliderState(value, 0, valueRange) }
+    SideEffect { state.value = value }
+    Slider(state = state, onValueChange = onSeek, enabled = enabled)
 }
 
 private fun clock(millis: Int): String {
