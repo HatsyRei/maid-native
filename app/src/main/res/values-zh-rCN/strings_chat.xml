@@ -40,4 +40,17 @@
     <string name="chat_search_models">搜索模型</string>
     <string name="code_copy">复制代码</string>
     <string name="code_copied">代码已复制</string>
+
+    <!-- Saved system prompts -->
+    <string name="prompt_presets_title">已保存的系统提示词</string>
+    <string name="prompt_save_current">保存当前系统提示词</string>
+    <string name="prompt_new">新建系统提示词</string>
+    <string name="prompt_empty">暂无已保存的系统提示词。保存后可应用到任意会话，或设为新会话的默认系统提示词。</string>
+    <string name="prompt_save_title">保存系统提示词</string>
+    <string name="prompt_edit_title">编辑系统提示词</string>
+    <string name="prompt_text_label">提示词</string>
+    <string name="prompt_delete_message">将删除“%1$s”。已在使用它的会话会保留各自的提示词。</string>
+    <string name="prompt_replace_title">替换系统提示词</string>
+    <string name="prompt_replace_message">当前会话的系统提示词尚未保存，替换后将丢失。如需保留，请取消并先保存。</string>
+    <string name="prompt_replace_confirm">替换</string>
 </resources>

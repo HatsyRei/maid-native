@@ -109,6 +109,8 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             renameChat = viewModel::renameChat,
             deleteChat = viewModel::deleteChat,
             setSystemPrompt = viewModel::setSystemPrompt,
+            savePromptPreset = viewModel::savePromptPreset,
+            deletePromptPreset = viewModel::deletePromptPreset,
             selectModel = viewModel::setModel,
             exportFileName = viewModel::exportFileName,
             exportConversation = viewModel::exportConversation,
@@ -145,6 +147,9 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             importAvatar = viewModel::importAvatar,
             removeAvatar = viewModel::removeAvatar,
             setExportMedia = viewModel::setExportMedia,
+            setDefaultSystemPrompt = viewModel::setDefaultSystemPrompt,
+            savePromptPreset = viewModel::savePromptPreset,
+            deletePromptPreset = viewModel::deletePromptPreset,
         )
     }
 
@@ -174,8 +179,14 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
         // written into the activity's Bundle, so its keys must be types the
         // Bundle can store.
         screenState.SaveableStateProvider(target.name) {
+            val promptPresets by viewModel.promptPresets.collectAsStateWithLifecycle()
             when (target) {
-                Screen.Chat -> ChatScreen(state = state, streaming = streaming, actions = chatActions)
+                Screen.Chat -> ChatScreen(
+                    state = state,
+                    streaming = streaming,
+                    actions = chatActions,
+                    promptPresets = promptPresets,
+                )
 
                 Screen.Settings -> {
                     BackHandler { screen = Screen.Chat }
@@ -184,6 +195,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
                     SettingsScreen(
                         state = state,
                         presets = presets,
+                        promptPresets = promptPresets,
                         mcpServers = mcpServers,
                         actions = settingsActions,
                         onBack = { screen = Screen.Chat },

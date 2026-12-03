@@ -19,6 +19,7 @@
     <string name="settings_your_name">Your name</string>
     <string name="settings_assistant_avatar">Assistant profile picture</string>
     <string name="settings_assistant_name">Assistant name</string>
+    <string name="settings_default_system_prompt">Default system prompt</string>
     <string name="settings_export_media">Export media</string>
     <string name="settings_export_media_summary">Includes attached images and audio in exported conversations.</string>
     <string name="settings_avatar_size">Profile picture size</string>

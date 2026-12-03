@@ -81,6 +81,7 @@ import com.hatsyrei.maidnative.domain.tools.linkedFiles
 import com.hatsyrei.maidnative.domain.tools.toolCalls
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import com.hatsyrei.maidnative.ui.common.Avatar
+import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import com.hatsyrei.maidnative.ui.icons.ContentCopyIcon
 import com.hatsyrei.maidnative.ui.markdown.MarkdownText
 import com.hatsyrei.maidnative.ui.markdown.StreamingMarkdownText
@@ -127,6 +128,7 @@ internal fun SystemPromptCard(
     prompt: String,
     enabled: Boolean,
     onEdit: () -> Unit,
+    onPresets: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
@@ -153,6 +155,19 @@ internal fun SystemPromptCard(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(
+                onClick = onPresets,
+                enabled = enabled,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Icon(
+                    BookmarksIcon,
+                    contentDescription = stringResource(R.string.prompt_presets_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             IconButton(
                 onClick = onEdit,
                 enabled = enabled,

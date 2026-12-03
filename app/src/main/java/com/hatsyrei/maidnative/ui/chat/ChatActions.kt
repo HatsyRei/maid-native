@@ -39,6 +39,8 @@ class ChatActions(
     val renameChat: (String, String) -> Unit,
     val deleteChat: (String) -> Unit,
     val setSystemPrompt: (String) -> Unit,
+    val savePromptPreset: (id: String?, name: String, text: String) -> Unit,
+    val deletePromptPreset: (id: String) -> Unit,
     val selectModel: (String) -> Unit,
     val exportFileName: (String) -> String,
     val exportConversation: (String, Uri) -> Unit,

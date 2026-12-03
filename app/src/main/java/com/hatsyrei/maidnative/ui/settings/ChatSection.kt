@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,16 +43,19 @@ import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository
 import com.hatsyrei.maidnative.data.store.AvatarStore
+import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.ui.chat.MenuOption
+import com.hatsyrei.maidnative.ui.chat.PromptPresetManager
 import com.hatsyrei.maidnative.ui.chat.TapContextMenu
 import com.hatsyrei.maidnative.ui.common.Avatar
 import com.hatsyrei.maidnative.ui.common.rememberAvatar
+import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import com.hatsyrei.maidnative.ui.icons.ImageIcon
 import kotlin.math.roundToInt
 
 private val AVATAR_SIZE = 56.dp
 
-/** Display names and pictures used for the role labels on message cards. */
+/** Display names and pictures used for the role labels on message cards, and the prompt new chats start with. */
 @Composable
 internal fun ChatSection(
     userName: String,
@@ -58,6 +64,8 @@ internal fun ChatSection(
     assistantAvatar: Long,
     avatarSize: Int,
     exportMedia: Boolean,
+    systemPrompt: String,
+    promptPresets: List<PromptPreset>,
     actions: SettingsActions,
 ) {
     // A name is read left to right, so a long one should overflow at its tail.
@@ -129,6 +137,8 @@ internal fun ChatSection(
         onChange = actions.setAvatarSize,
     )
 
+    DefaultSystemPrompt(prompt = systemPrompt, presets = promptPresets, actions = actions)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -143,6 +153,76 @@ internal fun ChatSection(
             )
         }
         Switch(checked = exportMedia, onCheckedChange = actions.setExportMedia)
+    }
+}
+
+/**
+ * The prompt new chats are seeded with, plus the saved system prompts sheet, where
+ * tapping one makes it the default. Existing chats keep their own prompt, so
+ * nothing here needs a confirmation.
+ */
+@Composable
+private fun DefaultSystemPrompt(
+    prompt: String,
+    presets: List<PromptPreset>,
+    actions: SettingsActions,
+) {
+    val field = rememberTextFieldState(prompt)
+    var showPresets by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    val label = stringResource(R.string.settings_default_system_prompt)
+    // Grouped so the parent's 16dp item spacing doesn't separate the subtitle from its field.
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The 56dp button pads the subtitle 16dp above and below; on top of the
+                // section's 16dp item gap that leaves it nearer the slider than its own
+                // field. Lifting the row evens the gaps out at 24dp each.
+                .offset(y = (-8).dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            // Same size as the saved endpoints button, so both icons sit 16dp in from the edge.
+            IconButton(
+                onClick = {
+                    // Buttons don't take focus on touch, so commit by hand first.
+                    focusManager.clearFocus()
+                    showPresets = true
+                },
+                modifier = Modifier.size(56.dp),
+            ) {
+                Icon(BookmarksIcon, contentDescription = stringResource(R.string.prompt_presets_title))
+            }
+        }
+        AutoSaveTextField(
+            state = field,
+            committed = prompt,
+            label = null,
+            onCommit = { value ->
+                // Normalise locally too, as the name fields do: clearing it while the
+                // built-in default is already stored wouldn't re-key the field.
+                field.replaceText(value.trim().ifEmpty { SettingsRepository.DEFAULT_SYSTEM_PROMPT })
+                actions.setDefaultSystemPrompt(value)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = label },
+            multiline = true,
+        )
+    }
+
+    if (showPresets) {
+        PromptPresetManager(
+            presets = presets,
+            current = field.text.toString(),
+            onApply = { actions.setDefaultSystemPrompt(it.text) },
+            onSave = actions.savePromptPreset,
+            onDelete = actions.deletePromptPreset,
+            onDismiss = { showPresets = false },
+        )
     }
 }
 

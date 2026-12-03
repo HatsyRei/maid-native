@@ -41,4 +41,17 @@
     <string name="chat_search_models">Search models</string>
     <string name="code_copy">Copy code</string>
     <string name="code_copied">Code copied</string>
+
+    <!-- Saved system prompts -->
+    <string name="prompt_presets_title">Saved system prompts</string>
+    <string name="prompt_save_current">Save current system prompt</string>
+    <string name="prompt_new">New system prompt</string>
+    <string name="prompt_empty">Nothing saved yet. Saved system prompts can be applied to any chat, or set as the default for new chats.</string>
+    <string name="prompt_save_title">Save system prompt</string>
+    <string name="prompt_edit_title">Edit system prompt</string>
+    <string name="prompt_text_label">Prompt</string>
+    <string name="prompt_delete_message">\"%1$s\" will be removed. Chats already using it keep their prompt.</string>
+    <string name="prompt_replace_title">Replace system prompt</string>
+    <string name="prompt_replace_message">This chat\'s current system prompt isn\'t saved and will be lost. To keep it, cancel and save it first.</string>
+    <string name="prompt_replace_confirm">Replace</string>
 </resources>

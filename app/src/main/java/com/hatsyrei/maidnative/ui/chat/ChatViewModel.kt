@@ -28,6 +28,7 @@ import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
+import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.FileTools
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
@@ -196,6 +197,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kept out of [state] for the same reason as [presets]; a reply reads it when it starts. */
     val mcpServers: StateFlow<List<McpServer>> = settingsRepo.mcpServers
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Saved system prompts, read by Settings and by the chat's system prompt card. */
+    val promptPresets: StateFlow<List<PromptPreset>> = settingsRepo.promptPresets
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val stream = StreamController(viewModelScope, client)
@@ -410,6 +415,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setUserName(value: String) = viewModelScope.launch { settingsRepo.setUserName(value) }
     fun setAssistantName(value: String) = viewModelScope.launch { settingsRepo.setAssistantName(value) }
     fun setNameplate(value: String) = viewModelScope.launch { settingsRepo.setNameplate(value) }
+    fun setDefaultSystemPrompt(value: String) = viewModelScope.launch { settingsRepo.setSystemPrompt(value) }
+    fun savePromptPreset(id: String?, name: String, text: String) =
+        viewModelScope.launch { settingsRepo.savePromptPreset(id, name, text) }
+    fun deletePromptPreset(id: String) = viewModelScope.launch { settingsRepo.deletePromptPreset(id) }
 
     fun savePreset(name: String, baseURL: String, apiKey: String) =
         viewModelScope.launch { guardCredentials { settingsRepo.savePreset(name, baseURL, apiKey) } }
@@ -564,7 +573,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
      * set before the first message (`submit` then attaches to this root).
      */
     fun setSystemPrompt(text: String) {
-        val prompt = text.trim().ifEmpty { ConversationDefaults.SYSTEM_PROMPT }
+        val prompt = text.trim().ifEmpty {
+            _state.value.settings.systemPrompt.ifEmpty { SettingsRepository.DEFAULT_SYSTEM_PROMPT }
+        }
         val rootId = _state.value.root
         if (rootId != null) {
             mutateTree { MessageTree.setContent(it, rootId, prompt) }

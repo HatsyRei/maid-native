@@ -16,6 +16,8 @@ import com.hatsyrei.maidnative.data.remote.EndpointScanner
 import com.hatsyrei.maidnative.data.remote.Endpoints
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.ConversationDefaults
+import com.hatsyrei.maidnative.domain.PromptPreset
+import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.Mcp
 import com.hatsyrei.maidnative.domain.tools.McpServer
@@ -135,7 +137,7 @@ class SettingsRepository(private val context: Context) {
             apiKeyUnreadable = apiKey == null,
             allowCleartext = prefs[KEY_ALLOW_CLEARTEXT] ?: false,
             model = prefs[KEY_MODEL] ?: "",
-            systemPrompt = prefs[KEY_SYSTEM_PROMPT] ?: DEFAULT_SYSTEM_PROMPT,
+            systemPrompt = prefs[KEY_SYSTEM_PROMPT]?.takeIf { it.isNotBlank() } ?: DEFAULT_SYSTEM_PROMPT,
             reasoning = prefs[KEY_REASONING] ?: true,
             sampling = Sampling.decode(prefs[KEY_SAMPLING]),
             enabledTools = prefs[KEY_ENABLED_TOOLS] ?: emptySet(),
@@ -166,6 +168,13 @@ class SettingsRepository(private val context: Context) {
         .map { it[KEY_PRESETS] }
         .distinctUntilChanged()
         .map { decodePresets(it) }
+        .flowOn(Dispatchers.IO)
+
+    /** Narrowed to the stored value first so unrelated writes don't re-parse the list. */
+    val promptPresets: Flow<List<PromptPreset>> = context.dataStore.data
+        .map { it[KEY_PROMPT_PRESETS] }
+        .distinctUntilChanged()
+        .map { PromptPresets.decode(it) }
         .flowOn(Dispatchers.IO)
 
     /** Narrowed to the stored value first, as [presets] is, so tokens are decrypted only on a real edit. */
@@ -243,6 +252,28 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUserName(value: String) = edit(KEY_USER_NAME, value.trim())
     suspend fun setAssistantName(value: String) = edit(KEY_ASSISTANT_NAME, value.trim())
     suspend fun setNameplate(value: String) = edit(KEY_NAMEPLATE, value)
+
+    /** The prompt new chats are seeded with; blank restores [DEFAULT_SYSTEM_PROMPT]. */
+    suspend fun setSystemPrompt(value: String) {
+        val trimmed = value.trim()
+        context.dataStore.edit {
+            if (trimmed.isEmpty()) it.remove(KEY_SYSTEM_PROMPT) else it[KEY_SYSTEM_PROMPT] = trimmed
+        }
+    }
+
+    /** See [PromptPresets.upsert]; a null [id] saves a new preset. */
+    suspend fun savePromptPreset(id: String?, name: String, text: String) = editPromptPresets {
+        PromptPresets.upsert(it, id, name, text)
+    }
+
+    suspend fun deletePromptPreset(id: String) = editPromptPresets { presets -> presets.filterNot { it.id == id } }
+
+    private suspend fun editPromptPresets(transform: (List<PromptPreset>) -> List<PromptPreset>) {
+        context.dataStore.edit { prefs ->
+            val next = transform(PromptPresets.decode(prefs[KEY_PROMPT_PRESETS]))
+            if (next.isEmpty()) prefs.remove(KEY_PROMPT_PRESETS) else prefs[KEY_PROMPT_PRESETS] = PromptPresets.encode(next)
+        }
+    }
 
     suspend fun setReasoning(enabled: Boolean) {
         context.dataStore.edit { it[KEY_REASONING] = enabled }
@@ -573,6 +604,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_NAMEPLATE = stringPreferencesKey("composer-nameplate")
         private val KEY_NAMEPLATE_STAMP = longPreferencesKey("composer-nameplate-stamp")
         private val KEY_PRESETS = stringPreferencesKey("endpoint-presets")
+        private val KEY_PROMPT_PRESETS = stringPreferencesKey("system-prompt-presets")
         private val KEY_SCAN_PORT = intPreferencesKey("scan-port")
         private val KEY_SCAN_PREFIX = intPreferencesKey("scan-prefix-length")
         private val KEY_ACTIVE_CHAT = stringPreferencesKey("active-chat")

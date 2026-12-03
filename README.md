@@ -105,6 +105,9 @@ Click any screenshot to view it full size.</sub>
     OAuth sign-in.
 - **Endpoint presets and a model-picker pill** for switching servers and models
   in a couple of taps.
+- **System prompts** — set the default every new chat starts with, and save
+  prompts to reuse: apply one to any chat from its system prompt card, or make
+  it the default in Settings.
 - **Personalisation** — AMOLED-true-black theme with a custom accent colour
   (optionally tinting every surface), composer nameplate art (bundled or
   your own image), and custom user / assistant display names and profile

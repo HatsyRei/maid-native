@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -47,8 +48,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
+import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.ui.chat.ChatUiState
 import com.hatsyrei.maidnative.ui.chat.ConfirmDialog
@@ -73,6 +81,7 @@ import kotlinx.coroutines.flow.collectLatest
 fun SettingsScreen(
     state: ChatUiState,
     presets: List<EndpointPreset>,
+    promptPresets: List<PromptPreset>,
     mcpServers: List<McpServer>,
     actions: SettingsActions,
     onBack: () -> Unit,
@@ -325,6 +334,8 @@ fun SettingsScreen(
                 assistantAvatar = state.settings.assistantAvatar,
                 avatarSize = state.settings.avatarSize,
                 exportMedia = state.settings.exportMedia,
+                systemPrompt = state.settings.systemPrompt,
+                promptPresets = promptPresets,
                 actions = actions,
             )
         }
@@ -467,35 +478,48 @@ internal fun TextFieldState.replaceText(value: String, caretAtStart: Boolean = f
 internal fun AutoSaveTextField(
     state: TextFieldState,
     committed: String,
-    label: String,
+    label: String?,
     onCommit: (String) -> Unit,
     modifier: Modifier = Modifier,
     secure: Boolean = false,
     caretAtStart: Boolean = false,
     placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+    /** Enter inserts a line break instead of committing; the value commits on focus loss. */
+    multiline: Boolean = false,
 ) {
+    // [committed] lags a commit by a store round trip, so IME "Done" — which also
+    // drops focus — would otherwise fire the same write a second time.
+    var sent by remember { mutableStateOf<String?>(null) }
+
     // Adopt values the store writes behind the field's back (a scan result, a
-    // loaded preset). No-op for the round trip of the field's own commit.
+    // loaded preset). No-op for the round trip of the field's own commit. Once
+    // the store has moved on, an earlier [sent] value is a real edit again.
     LaunchedEffect(committed) {
+        sent = null
         if (state.text.toString() != committed) state.replaceText(committed, caretAtStart)
     }
 
     var focused by remember { mutableStateOf(false) }
     // The field asks the scroller for its caret line only, and it asks before the
     // keyboard has taken its space, so a field near the bottom ends up half under
-    // it. Re-ask for the whole box for as long as the inset is moving.
+    // it. Re-ask for the whole box for as long as the inset is moving. Each ask
+    // waits a frame: the inset changes before the layout that shrinks the page,
+    // and against the old viewport the box still looks visible, so the request
+    // would be dropped and the page would fall back to tracking the caret alone
+    // (the scroller's focus rect for a text field), which in a multi-line field
+    // leaves most of it under the keyboard.
     val requester = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     LaunchedEffect(focused) {
         if (!focused) return@LaunchedEffect
-        snapshotFlow { ime.getBottom(density) }.collectLatest { requester.bringIntoView() }
+        snapshotFlow { ime.getBottom(density) }.collectLatest {
+            withFrameNanos { }
+            requester.bringIntoView()
+        }
     }
 
-    // [committed] lags a commit by a store round trip, so IME "Done" — which also
-    // drops focus — would otherwise fire the same write a second time.
-    var sent by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val commit = { value: String ->
         if (value != committed && value != sent) {
@@ -516,7 +540,7 @@ internal fun AutoSaveTextField(
     if (secure) {
         OutlinedSecureTextField(
             state = state,
-            label = { Text(label) },
+            label = label?.let { { Text(it) } },
             textObfuscationMode = TextObfuscationMode.Hidden,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
@@ -526,14 +550,36 @@ internal fun AutoSaveTextField(
             modifier = fieldModifier,
         )
     } else {
+        val scroll = rememberScrollState()
         OutlinedTextField(
             state = state,
-            label = { Text(label) },
+            label = label?.let { { Text(it) } },
             placeholder = placeholder?.let { { Text(it) } },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = keyboardOptions,
-            onKeyboardAction = onKeyboardAction,
-            modifier = fieldModifier,
+            lineLimits = if (multiline) {
+                TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 6)
+            } else {
+                TextFieldLineLimits.SingleLine
+            },
+            keyboardOptions = if (multiline) KeyboardOptions.Default else keyboardOptions,
+            onKeyboardAction = if (multiline) null else onKeyboardAction,
+            scrollState = scroll,
+            modifier = if (multiline) fieldModifier.containScroll(scroll) else fieldModifier,
         )
     }
 }
+
+/**
+ * Keeps a scrolling multi-line field from handing its leftover drag and fling
+ * to the page, which would carry the field out of view once its text hits an
+ * end. A field whose text fits passes everything on, so the page still scrolls
+ * from a drag that starts on it.
+ */
+private fun Modifier.containScroll(scroll: ScrollState): Modifier = nestedScroll(
+    object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+            if (scroll.maxValue > 0) available.copy(x = 0f) else Offset.Zero
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+            if (scroll.maxValue > 0) available.copy(x = 0f) else Velocity.Zero
+    },
+)

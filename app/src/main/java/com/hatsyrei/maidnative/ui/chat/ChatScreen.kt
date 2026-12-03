@@ -54,7 +54,10 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatStats
+import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Prefill
+import com.hatsyrei.maidnative.domain.PromptPreset
+import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.LinkedFileStore
 import com.hatsyrei.maidnative.domain.tools.ToolText
@@ -73,6 +76,7 @@ fun ChatScreen(
     state: ChatUiState,
     streaming: State<StreamingText?>,
     actions: ChatActions,
+    promptPresets: List<PromptPreset>,
 ) {
     val listState = rememberLazyListState()
     // One slot rather than four independent flags: the dialogs are mutually
@@ -234,6 +238,26 @@ fun ChatScreen(
             description = stringResource(R.string.chat_system_prompt_description),
             multiline = true,
         )
+
+        ChatDialog.SavedPrompts -> {
+            val current = state.systemPrompt
+            PromptPresetManager(
+                presets = promptPresets,
+                current = current,
+                onApply = { actions.setSystemPrompt(it.text) },
+                onSave = actions.savePromptPreset,
+                onDelete = actions.deletePromptPreset,
+                onDismiss = dismiss,
+                // Only a hand-written prompt would be lost: a saved or default one can be re-applied.
+                confirmApply = { preset ->
+                    val prompt = current.trim()
+                    prompt != preset.text &&
+                        !PromptPresets.isSaved(promptPresets, prompt) &&
+                        prompt != state.settings.systemPrompt.trim() &&
+                        prompt != ConversationDefaults.SYSTEM_PROMPT
+                },
+            )
+        }
 
         is ChatDialog.DeleteMessage -> ConfirmDialog(
             title = stringResource(R.string.chat_delete_message_title),
@@ -416,6 +440,7 @@ private fun ChatScaffold(
                             prompt = state.systemPrompt,
                             enabled = !state.busy,
                             onEdit = { onDialog(ChatDialog.SystemPrompt(state.systemPrompt)) },
+                            onPresets = { onDialog(ChatDialog.SavedPrompts) },
                         )
                     }
                     // Roles differ in structure (footnote, reasoning, branch
