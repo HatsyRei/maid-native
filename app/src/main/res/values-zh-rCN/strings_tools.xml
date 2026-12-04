@@ -46,6 +46,7 @@
     <string name="search_url">搜索 URL</string>
     <string name="search_url_hint">{query} 会被替换为搜索词</string>
     <string name="search_url_invalid">请输入包含 {query} 的 http 或 https URL</string>
+    <string name="search_disclosure">搜索内容会发送到所指定的搜索引擎，并适用该域名的隐私条款。</string>
     <string name="search_delete_engine">删除搜索引擎</string>
     <string name="search_delete_message">将删除“%1$s”。</string>
 

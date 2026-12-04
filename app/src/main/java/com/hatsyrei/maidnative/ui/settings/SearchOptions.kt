@@ -112,13 +112,7 @@ internal fun SearchEnginesDialog(
         title = { Text(stringResource(R.string.search_engines)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (saved.isEmpty()) {
-                    Text(
-                        stringResource(R.string.search_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                DialogNote(stringResource(R.string.search_disclosure), Modifier.padding(bottom = 8.dp))
                 saved.forEach { engine ->
                     EngineRow(
                         engine = engine,
@@ -153,6 +147,16 @@ internal fun SearchEnginesDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
+    )
+}
+
+@Composable
+private fun DialogNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -225,6 +229,7 @@ private fun SearchEngineDialog(
                 // A tap on empty space drops focus, as in Settings. Runs after any child handles the tap.
                 modifier = Modifier.pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
             ) {
+                DialogNote(stringResource(R.string.search_empty))
                 OutlinedTextField(
                     state = name,
                     label = { Text(stringResource(R.string.mcp_name)) },
