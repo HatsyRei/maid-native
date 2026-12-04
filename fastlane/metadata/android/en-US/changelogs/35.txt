@@ -1,0 +1,4 @@
+- New web search tool: the model can search the web with a search engine you add, such as a SearXNG instance. None is built in.
+- Set a default system prompt for new chats in Settings > Chat, and save system prompts to reuse in any chat.
+- Code blocks have a copy button.
+- Tap anywhere on a reasoning block to expand or collapse it. Reasoning and tool results now animate open and closed.
