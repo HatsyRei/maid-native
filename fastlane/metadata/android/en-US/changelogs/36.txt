@@ -1,0 +1,2 @@
+- Fixes F-Droid refusing to update the app. If you installed from F-Droid, update once by hand: download this version's APK from GitHub Releases and install it over the app (your data is kept). F-Droid updates it normally from then on.
+- Installs older than 1.10.1 can't update to this version: uninstall and reinstall.
