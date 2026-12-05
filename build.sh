@@ -91,11 +91,12 @@ sign_release() {
     exit 1
   fi
 
-  # Optional lineageFile: lets installs signed with this project's pre-1.10.1 key
-  # accept the update.
-  local lineage=()
+  # No key rotation lineage: the F-Droid client checks updates against the oldest
+  # signer in it, while F-Droid's index lists the current one, so F-Droid installs
+  # could never update (issue #10).
   if [[ -n "$(prop lineageFile)" ]]; then
-    lineage=(--lineage "$(prop lineageFile)" --rotation-min-sdk-version 28)
+    echo "keystore.properties sets lineageFile; releases must not carry a lineage (see build.sh)." >&2
+    exit 1
   fi
 
   local out=app/build/outputs/apk/release
@@ -103,7 +104,6 @@ sign_release() {
   KS_PASS="$(prop storePassword)" KEY_PASS="$(prop keyPassword)" "$apksigner" sign \
     --ks "$(prop storeFile)" --ks-key-alias "$(prop keyAlias)" \
     --ks-pass env:KS_PASS --key-pass env:KEY_PASS \
-    "${lineage[@]}" \
     --v1-signing-enabled false --v2-signing-enabled false \
     --v3-signing-enabled true --v4-signing-enabled false \
     --alignment-preserved \
