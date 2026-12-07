@@ -20,6 +20,7 @@
     <string name="settings_assistant_avatar">助手头像</string>
     <string name="settings_assistant_name">助手名称</string>
     <string name="settings_default_system_prompt">默认系统提示词</string>
+    <string name="settings_default_system_prompt_description">新会话以此提示词开始，已有会话保留各自的提示词。</string>
     <string name="settings_export_media">导出媒体附件</string>
     <string name="settings_export_media_summary">导出会话时包含附加的图片和音频。</string>
     <string name="settings_avatar_size">头像大小</string>

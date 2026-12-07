@@ -130,6 +130,7 @@ internal fun SystemPromptCard(
     enabled: Boolean,
     onEdit: () -> Unit,
     onPresets: () -> Unit,
+    title: String = stringResource(R.string.chat_system),
 ) {
     var expanded by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
@@ -151,7 +152,7 @@ internal fun SystemPromptCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.chat_system),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),

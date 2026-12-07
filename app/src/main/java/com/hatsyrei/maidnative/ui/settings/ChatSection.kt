@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,13 +40,16 @@ import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository
 import com.hatsyrei.maidnative.data.store.AvatarStore
+import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.PromptPreset
+import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.ui.chat.MenuOption
 import com.hatsyrei.maidnative.ui.chat.PromptPresetManager
+import com.hatsyrei.maidnative.ui.chat.SystemPromptCard
 import com.hatsyrei.maidnative.ui.chat.TapContextMenu
 import com.hatsyrei.maidnative.ui.common.Avatar
+import com.hatsyrei.maidnative.ui.common.TextInputDialog
 import com.hatsyrei.maidnative.ui.common.rememberAvatar
-import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import com.hatsyrei.maidnative.ui.icons.ImageIcon
 import kotlin.math.roundToInt
 
@@ -157,9 +157,9 @@ internal fun ChatSection(
 }
 
 /**
- * The prompt new chats are seeded with, plus the saved system prompts sheet, where
- * tapping one makes it the default. Existing chats keep their own prompt, so
- * nothing here needs a confirmation.
+ * The prompt new chats are seeded with, shown as the same card a chat's thread
+ * opens with so it reads and edits the same way. Existing chats keep their own
+ * prompt, so neither the edit nor the saved prompts sheet touches them.
  */
 @Composable
 private fun DefaultSystemPrompt(
@@ -167,49 +167,28 @@ private fun DefaultSystemPrompt(
     presets: List<PromptPreset>,
     actions: SettingsActions,
 ) {
-    val field = rememberTextFieldState(prompt)
+    var editing by remember { mutableStateOf(false) }
     var showPresets by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
 
-    val label = stringResource(R.string.settings_default_system_prompt)
-    // Grouped so the parent's 16dp item spacing doesn't separate the subtitle from its field.
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // The 56dp button pads the subtitle 16dp above and below; on top of the
-                // section's 16dp item gap that leaves it nearer the slider than its own
-                // field. Lifting the row evens the gaps out at 24dp each.
-                .offset(y = (-8).dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            // Same size as the saved endpoints button, so both icons sit 16dp in from the edge.
-            IconButton(
-                onClick = {
-                    // Buttons don't take focus on touch, so commit by hand first.
-                    focusManager.clearFocus()
-                    showPresets = true
-                },
-                modifier = Modifier.size(56.dp),
-            ) {
-                Icon(BookmarksIcon, contentDescription = stringResource(R.string.prompt_presets_title))
-            }
-        }
-        AutoSaveTextField(
-            state = field,
-            committed = prompt,
-            label = null,
-            onCommit = { value ->
-                // Normalise locally too, as the name fields do: clearing it while the
-                // built-in default is already stored wouldn't re-key the field.
-                field.replaceText(value.trim().ifEmpty { SettingsRepository.DEFAULT_SYSTEM_PROMPT })
-                actions.setDefaultSystemPrompt(value)
+    SystemPromptCard(
+        prompt = prompt,
+        enabled = true,
+        onEdit = { editing = true },
+        onPresets = { showPresets = true },
+        title = stringResource(R.string.settings_default_system_prompt),
+    )
+
+    if (editing) {
+        TextInputDialog(
+            title = stringResource(R.string.settings_default_system_prompt),
+            initial = prompt,
+            confirmLabel = stringResource(R.string.action_save),
+            onDismiss = { editing = false },
+            onConfirm = { text ->
+                actions.setDefaultSystemPrompt(text)
+                editing = false
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = label },
+            description = stringResource(R.string.settings_default_system_prompt_description),
             multiline = true,
         )
     }
@@ -217,11 +196,18 @@ private fun DefaultSystemPrompt(
     if (showPresets) {
         PromptPresetManager(
             presets = presets,
-            current = field.text.toString(),
+            current = prompt,
             onApply = { actions.setDefaultSystemPrompt(it.text) },
             onSave = actions.savePromptPreset,
             onDelete = actions.deletePromptPreset,
             onDismiss = { showPresets = false },
+            // As in a chat: only a hand-written default would be lost.
+            confirmApply = { preset ->
+                val current = prompt.trim()
+                current != preset.text &&
+                    !PromptPresets.isSaved(presets, current) &&
+                    current != ConversationDefaults.SYSTEM_PROMPT
+            },
         )
     }
 }
