@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.flavours.gfm.GFMElementTypes
 
 /**
  * Module-level LRU cache of parsed markdown, keyed by the raw content string.
@@ -202,13 +203,16 @@ fun ProvideChatMarkdownStyle(content: @Composable () -> Unit) {
     // display, which keeps single newlines as breaks.
     val annotator = remember {
         markdownAnnotator(config = markdownAnnotatorConfig(eolAsNewLine = true)) { content, child ->
-            // Inline HTML is otherwise dropped, taking `List<String>`-style prose with it.
-            if (child.type == MarkdownTokenTypes.HTML_TAG) {
-                append(child.getTextInNode(content))
-                true
-            } else {
-                false
+            when (child.type) {
+                // Inline HTML is otherwise dropped, taking `List<String>`-style prose with it.
+                MarkdownTokenTypes.HTML_TAG -> append(child.getTextInNode(content))
+                GFMElementTypes.INLINE_MATH ->
+                    append(latexToAnnotatedString(mathNodeBody(child.getTextInNode(content).toString())))
+                GFMElementTypes.BLOCK_MATH ->
+                    append(latexToAnnotatedString(mathNodeBody(child.getTextInNode(content).toString()), display = true))
+                else -> return@markdownAnnotator false
             }
+            true
         }
     }
     val style = remember(typography, padding, annotator) {

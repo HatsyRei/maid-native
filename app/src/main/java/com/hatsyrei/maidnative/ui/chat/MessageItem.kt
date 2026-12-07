@@ -85,6 +85,7 @@ import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import com.hatsyrei.maidnative.ui.icons.ContentCopyIcon
 import com.hatsyrei.maidnative.ui.markdown.MarkdownText
 import com.hatsyrei.maidnative.ui.markdown.StreamingMarkdownText
+import com.hatsyrei.maidnative.ui.markdown.textWithMath
 import com.hatsyrei.maidnative.ui.theme.LocalChatAppearance
 import com.hatsyrei.maidnative.ui.theme.chatBubbleColor
 import com.mikepenz.markdown.model.StreamingMarkdownState
@@ -398,7 +399,7 @@ internal fun MessageItem(
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
                     Text(
-                        text = reasoning,
+                        text = remember(reasoning) { textWithMath(reasoning) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontStyle = FontStyle.Italic,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
