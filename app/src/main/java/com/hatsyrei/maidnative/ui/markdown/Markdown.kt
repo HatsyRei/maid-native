@@ -135,6 +135,7 @@ private val chatComponents: MarkdownComponents = markdownComponents(
             CopyableCode(code, lang, style)
         })
     },
+    table = { ChatMarkdownTable(it.content, it.node, it.typography.table) },
     custom = { type, model ->
         if (type == MarkdownElementTypes.HTML_BLOCK) {
             PlainMarkdownText(
