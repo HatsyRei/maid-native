@@ -63,7 +63,7 @@ class LatexTest {
 
     @Test
     fun `math node delimiters are stripped`() {
-        assertEquals("x^2", mathNodeBody("$`x^2`$"))
+        assertEquals("x^2", mathNodeBody("\$`x^2`\$"))
         assertEquals("a", mathNodeBody("$$ a $$"))
     }
 }
