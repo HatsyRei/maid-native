@@ -35,6 +35,9 @@
     </plurals>
     <string name="chat_footnote_stopped">已停止</string>
 
+    <string name="generation_channel">回复生成</string>
+    <string name="generation_notification">正在生成回复…</string>
+
     <string name="chat_select_model">请选择模型</string>
     <string name="chat_no_matching_models">没有匹配的模型</string>
     <string name="chat_search_models">搜索模型</string>

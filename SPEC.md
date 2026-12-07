@@ -294,7 +294,7 @@ Newest first.
 
 ## 11. Battery usage audit (2026-07-27)
 
-Quick static audit of energy-relevant code paths. No continuous background work exists — the app has no services, no `WAKE_LOCK`/`FOREGROUND_SERVICE` permissions, no polling loops or timers, and no location/sensor usage (`INTERNET` is the only permission). Work is entirely user- or stream-driven. Findings and their dispositions (after review 2026-07-27) below.
+Quick static audit of energy-relevant code paths. No continuous background work exists — the app has no polling loops or timers, and no location/sensor usage. Its only service is the reply-scoped `GenerationService` (see below; added 2026-12-07, with `FOREGROUND_SERVICE`/`FOREGROUND_SERVICE_DATA_SYNC` next to `INTERNET`). Work is entirely user- or stream-driven. Findings and their dispositions (after review 2026-07-27) below.
 
 ### Worth exploring
 
@@ -311,13 +311,13 @@ Quick static audit of energy-relevant code paths. No continuous background work 
 ### Accepted / intentional (no action)
 
 - **No read/idle timeout on the streaming socket.** `OpenAiClient`'s **streaming** client sets `readTimeout(0)` **intentionally** so a slow model isn't cut off. A stalled/half-open connection can keep the socket (and radio) awake until the user taps Stop; accepted as a deliberate trade-off for reliable long generations. *(FIXED 2026-07-28: this now applies only to the streaming client. The non-streaming models GET previously shared the same `readTimeout(0)` client and could hang forever on a half-open connection; it now uses a separate client with finite `readTimeout(5s)` + `callTimeout(5s)`. Connect timeout also cut 30s→5s.)*
-- **Streaming continues while backgrounded.** The stream runs in `viewModelScope`, not tied to UI visibility, so generation keeps running off-screen. **Intentional** — a reply should not be lost because the user briefly leaves the app.
+- **Streaming continues while backgrounded.** The stream runs in `viewModelScope`, not tied to UI visibility, so generation keeps running off-screen. **Intentional** — a reply should not be lost because the user briefly leaves the app. *(2026-12-07, #13: Android 15+ destroys the sockets of a process that leaves a valid lifecycle, so a backgrounded reply died with "Software caused connection abort". `GenerationService`, a `dataSync` foreground service, now runs from send until `finishStreaming`/Stop/`onCleared`, and is stopped while a reply waits for tool approval, since no socket is open then. Always on, no setting. It does no work itself and holds no wake lock, so it only keeps alive work already under way; `POST_NOTIFICATIONS` is never requested, which hides its notification without stopping it.)*
 - **Subnet scan burst.** `EndpointScanner.scanForEndpoint` fires up to `CONCURRENCY = 64` concurrent probes across a /24 (≈254 hosts) and, on miss, an extended /21 (up to ~2046 hosts) at a 400 ms timeout — a short, intense radio + CPU spike. **Intentional and bounded:** triggered only by explicit user action (never periodically in the background), batched, and cancels remaining probes once a match is found.
 - **Scrollbar `computeMetrics` O(N)/frame — assessed, not changed (2026-07-28).** `DraggableScrollbar.computeMetrics` sums cached item sizes across all items (and the pre-thumb prefix) each frame while scrolling. This is cheap float/`HashMap` arithmetic (no parsing/allocation) and only runs during active scroll; even at extreme message counts the cost is sub-percent of a core. A true O(1) fix needs prefix-sum caching that stays consistent as sizes populate — disproportionate complexity/regression-risk for the carefully-tuned thumb geometry, so deferred until profiling shows it matters.
 
 ### Positives (no action needed)
 
-- No wake locks, foreground services, alarms, or `keepScreenOn`.
+- No wake locks, alarms, or `keepScreenOn`; the one foreground service lives only as long as a streaming reply.
 - No background polling, timers, or `while(true)` loops; all coroutines are event- or stream-scoped.
 - Persistence is cheap: writes are coalesced through a `CONFLATED` channel with a single consumer, and `MessageRepository` writes only the diff (skipping the DB entirely when nothing changed).
 - Scanner and streaming clients cancel their in-flight work correctly (`cancelChildren`, `EventSource.cancel`, `awaitClose`).

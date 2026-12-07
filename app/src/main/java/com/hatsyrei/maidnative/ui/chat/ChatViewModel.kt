@@ -970,6 +970,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 put(name, AskTarget.Server(owner.first, owner.second))
             }
         }
+        GenerationService.start(getApplication())
         stream.start(
             config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.reasoning, s.sampling),
             conversation = conversation,
@@ -978,6 +979,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Read off the message being answered, so a regenerated reply starts the same way.
             prefill = Prefill.of(_state.value.mappings[responseId]?.parent?.let { _state.value.mappings[it] }),
             onUpdate = { update ->
+                // A reply waiting on the user holds no socket, so it needs no service;
+                // approving happens in the app, which may then start it again.
+                val waiting = update.awaiting
+                if (waiting != null && _streaming.value?.id == responseId) {
+                    if (waiting.isEmpty()) GenerationService.start(getApplication()) else GenerationService.stop()
+                }
                 _streaming.update { live ->
                     // Guards against a tick from a superseded job.
                     if (live?.id != responseId) {
@@ -1034,6 +1041,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finishStreaming() {
+        GenerationService.stop()
         if (!_state.value.busy) return
         // Commit the accumulated reply into the tree in a single map write, then
         // persist once (per-token writes were intentionally suppressed above).
@@ -1056,6 +1064,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _streaming.value = null
         stream.reset()
         persist()
+    }
+
+    override fun onCleared() {
+        // The stream dies with viewModelScope, and `onFinish` with it.
+        GenerationService.stop()
     }
 
     private fun persist() {

@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Kept alive while a reply streams; see GenerationService. No POST_NOTIFICATIONS:
+         the service runs without it, only its notification stays hidden. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:allowBackup="false"
@@ -26,6 +30,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ui.chat.GenerationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Room's cross-process invalidation; the database is never opened with it enabled. -->
         <service

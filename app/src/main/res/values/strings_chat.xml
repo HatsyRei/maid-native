@@ -36,6 +36,10 @@
     </plurals>
     <string name="chat_footnote_stopped">stopped</string>
 
+    <!-- Foreground service notification while a reply streams -->
+    <string name="generation_channel">Reply generation</string>
+    <string name="generation_notification">Generating a reply…</string>
+
     <string name="chat_select_model">select a model</string>
     <string name="chat_no_matching_models">No matching models</string>
     <string name="chat_search_models">Search models</string>
