@@ -1,0 +1,6 @@
+- Name new chats automatically: turn on Settings > Chat > Name new chats.
+- Replies keep streaming when you switch to another app.
+- LaTeX math like $x^2$ or $\frac{1}{2}$ shows as readable text.
+- Table columns fit their content instead of cutting values off.
+- The default system prompt in Settings uses the same card as chats.
+- Rename and Delete in the chat list are greyed out while a reply generates.
