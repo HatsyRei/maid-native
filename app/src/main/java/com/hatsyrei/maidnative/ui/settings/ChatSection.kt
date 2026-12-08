@@ -64,6 +64,7 @@ internal fun ChatSection(
     assistantAvatar: Long,
     avatarSize: Int,
     exportMedia: Boolean,
+    autoTitle: Boolean,
     systemPrompt: String,
     promptPresets: List<PromptPreset>,
     actions: SettingsActions,
@@ -138,6 +139,22 @@ internal fun ChatSection(
     )
 
     DefaultSystemPrompt(prompt = systemPrompt, presets = promptPresets, actions = actions)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_auto_title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.settings_auto_title_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = autoTitle, onCheckedChange = actions.setAutoTitle)
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),

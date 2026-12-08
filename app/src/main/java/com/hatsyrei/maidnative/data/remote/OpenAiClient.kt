@@ -211,6 +211,8 @@ class OpenAiClient {
         pendingText: String = "",
         pendingCalls: ToolCalls = emptyMap(),
         parameters: Map<String, Any?> = emptyMap(),
+        /** Called once the server has answered with headers, i.e. has taken the request. */
+        onAccepted: () -> Unit = {},
     ): Flow<StreamEvent> = callbackFlow {
         val base = normalize(config.baseURL)
         val body = buildBody(config, messages, tools, pendingText, pendingCalls, parameters, base in thinkingControl)
@@ -229,6 +231,8 @@ class OpenAiClient {
             private fun send(chunk: Reasoning.Chunk) {
                 trySend(StreamEvent.Text(chunk))
             }
+
+            override fun onOpen(eventSource: EventSource, response: okhttp3.Response) = onAccepted()
 
             override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
                 if (data == "[DONE]") {

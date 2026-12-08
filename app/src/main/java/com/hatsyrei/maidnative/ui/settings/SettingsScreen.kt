@@ -330,6 +330,7 @@ fun SettingsScreen(
                 assistantAvatar = state.settings.assistantAvatar,
                 avatarSize = state.settings.avatarSize,
                 exportMedia = state.settings.exportMedia,
+                autoTitle = state.settings.autoTitle,
                 systemPrompt = state.settings.systemPrompt,
                 promptPresets = promptPresets,
                 actions = actions,

@@ -41,6 +41,8 @@ Click any screenshot to view it full size.</sub>
 - **Reply prefill** — start the model's reply with your own text and let it
   continue from there (works on llama.cpp; other endpoints may ignore or
   reject it).
+- **Automatic chat titles** — opt-in: alongside its reply, the model names a
+  chat still called "New chat", at the cost of one short extra request.
 - **Chat import / export** — per-chat, multi-file import, and backup-all via the
   Storage Access Framework, in the RN-compatible JSON format.
 - **LAN endpoint discovery** — scan your subnet (configurable port and prefix)

@@ -13,6 +13,7 @@ import com.hatsyrei.maidnative.domain.tree.MessageNode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One publish tick. A null field did not change since the last tick, so the
@@ -111,6 +113,11 @@ internal class StreamController(
         ask: Set<String>,
         /** Text the reply starts with; the model is asked to continue it. */
         prefill: String = "",
+        /**
+         * Held back until this completes, for at most [HEAD_START_MS], so a
+         * request sent just before reaches a single-slot server first.
+         */
+        after: Deferred<Unit>? = null,
         onUpdate: (StreamUpdate) -> Unit,
         onError: (Throwable) -> Unit,
         onFinish: () -> Unit,
@@ -146,6 +153,7 @@ internal class StreamController(
             }
             // A prefill shows before the first token, which may be a while coming.
             if (prefill.isNotEmpty()) pending.trySend(Unit)
+            if (after != null) withTimeoutOrNull(HEAD_START_MS) { after.await() }
 
             var failure: Throwable? = null
             while (true) {
@@ -424,6 +432,9 @@ internal class StreamController(
     private companion object {
         /** Requests per reply that may still call tools, so a looping model cannot run forever. */
         const val MAX_TOOL_ROUNDS = 8
+
+        /** Longest a reply waits on [start]'s `after`. */
+        const val HEAD_START_MS = 2_000L
 
         /**
          * Minimum spacing between UI publishes of a growing reply (~30 Hz).

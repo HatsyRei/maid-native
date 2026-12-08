@@ -44,6 +44,7 @@ class SettingsActions(
     val importAvatar: (AvatarStore.Role, Uri) -> Unit,
     val removeAvatar: (AvatarStore.Role) -> Unit,
     val setExportMedia: (Boolean) -> Unit,
+    val setAutoTitle: (Boolean) -> Unit,
     val setDefaultSystemPrompt: (String) -> Unit,
     val savePromptPreset: (id: String?, name: String, text: String) -> Unit,
     val deletePromptPreset: (id: String) -> Unit,
