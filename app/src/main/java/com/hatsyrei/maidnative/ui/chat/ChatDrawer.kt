@@ -134,6 +134,8 @@ internal fun Modifier.restrictDrawerOpenDrag(enabled: () -> Boolean, fraction: F
 internal fun DrawerContent(
     roots: List<MessageNode>,
     activeRoot: String?,
+    /** A reply is generating, which holds back every edit to the tree. */
+    busy: Boolean,
     settled: () -> Boolean,
     onSelect: (String) -> Unit,
     onNewChat: () -> Unit,
@@ -193,6 +195,7 @@ internal fun DrawerContent(
                             id = root.id,
                             title = title,
                             selected = root.id == activeRoot,
+                            busy = busy,
                             onClick = { onSelect(root.id) },
                             onRename = { onRename(root.id, title) },
                             onDelete = { onDeleteChat(root.id) },
@@ -294,6 +297,7 @@ private fun DrawerChatItem(
     id: String,
     title: String,
     selected: Boolean,
+    busy: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -341,6 +345,7 @@ private fun DrawerChatItem(
             MenuOption(
                 text = stringResource(R.string.action_rename),
                 trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                enabled = !busy,
                 onClick = { menu.close(); onRename() },
             )
             MenuOption(
@@ -363,6 +368,7 @@ private fun DrawerChatItem(
                         tint = MaterialTheme.colorScheme.error,
                     )
                 },
+                enabled = !busy,
                 onClick = { menu.close(); onDelete() },
             )
         }

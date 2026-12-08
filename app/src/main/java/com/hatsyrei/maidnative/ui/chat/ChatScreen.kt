@@ -137,6 +137,7 @@ fun ChatScreen(
                 DrawerContent(
                     roots = roots,
                     activeRoot = state.root,
+                    busy = state.busy,
                     // The sheet is hit-testable at every drag offset, so treat it as
                     // inert until it is fully open. The offset is the only exact
                     // signal: `currentValue` is the *settled* value (still `Open`
