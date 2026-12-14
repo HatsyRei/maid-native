@@ -150,10 +150,10 @@ independently.
   point at a **JDK**, not a JRE — if `./gradlew` is invoked directly with a JRE
   on `PATH` the build fails; `build.sh` handles this for you.
 
-Gradle 9.9.3 is pinned by the wrapper in
+Gradle 9.9.4 is pinned by the wrapper in
 `gradle/wrapper/gradle-wrapper.properties`; the rest of the toolchain is pinned
-in `gradle/libs.versions.toml`: AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.14, Compose
-BOM 2026.11.01. AGP 9 supplies
+in `gradle/libs.versions.toml`: AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Compose
+BOM 2026.12.00. AGP 9 supplies
 built-in Kotlin support, so the `org.jetbrains.kotlin.android` plugin is not
 applied; the Kotlin and KSP plugin versions are declared on the root
 `buildscript` classpath instead.

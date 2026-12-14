@@ -48,7 +48,7 @@ Target: native Android (Kotlin + Jetpack Compose), Android-only, side-by-side wi
 ### Toolchain (prototype, verified locally)
 - JDK 21 (`~/.local/jdks/jdk-21`), compiling to JVM 17 bytecode (no separate toolchain provisioning).
 - Android SDK: compileSdk **37.2** (`release(37) { minorApiLevel = 2 }`), targetSdk **36**, minSdk **28** (raised from 26, the floor of `androidx.javascriptengine`, in 1.10.1: a v3-only signature requires API 28. It was adopted to carry a signing-key rotation lineage, dropped in 1.12.1 because the F-Droid client compares installed apps against the oldest signer in a lineage, so F-Droid installs could never update). compileSdk 37.1 is the floor imposed by Compose UI `1.13` (markdown-renderer `0.46.0` needs 37); targetSdk is held at 36 deliberately, since compiling against newer APIs is independent of opting in to new runtime behaviour.
-- Gradle **9.9.3**, AGP **9.5.3**, Kotlin **2.4.21**, KSP **2.3.14**, Compose BOM **2026.11.01**, Room **2.8.5**, OkHttp **5.5.1**.
+- Gradle **9.9.4**, AGP **9.5.3**, Kotlin **2.5.0**, KSP **2.3.15**, Compose BOM **2026.12.00**, Room **2.8.5**, OkHttp **5.5.1**.
 - AGP 9 supplies **built-in Kotlin**, so `org.jetbrains.kotlin.android` is no longer applied (it is incompatible with AGP 9's new DSL). AGP pins KGP/KSP to its own baseline, so our higher versions are declared on the root `buildscript` classpath (`kotlin-gradle-plugin`, `symbol-processing-gradle-plugin`).
 - `androidx.compose.material:material-icons-core` is now an explicit dependency; recent `material3` no longer brings it in transitively.
 - `applicationId = com.hatsyrei.maidnative` (distinct from `com.hatsyrei.maid`) → installs **side-by-side**.
@@ -265,6 +265,7 @@ Concrete bugs and visual-parity gaps noted while exercising the prototype on-dev
 ### Dependencies / tech debt
 Newest first.
 
+- [x] **Dependency refresh — 2026-12-14.** Gradle `9.9.3` → `9.9.4`, Kotlin `2.4.21` → `2.5.0`, KSP `2.3.14` → `2.3.15`, Compose BOM `2026.11.01` → `2026.12.00` (Compose UI `1.13.1`), org.json (tests) `20260814` → `20261213`. No source changes; tests, lint and the release (R8) build are clean. Coil stays on `3.6.3` (`3.7.0` exists) because markdown-renderer-coil3 `0.46.0` still resolves `3.6.3`; AGP `9.5.3` is still the latest stable. Everything else was already on the latest stable release.
 - [x] **Dependency refresh — 2026-12-01.** Gradle `9.9.0` → `9.9.3`, AGP `9.5.1` → `9.5.3`, Compose BOM `2026.09.00` → `2026.11.01` (Compose UI `1.13`, Material3 `1.5.0`), Lifecycle `2.11.0` → `2.11.1`. Everything else was already on the latest stable release.
   - **compileSdk 37.2.** Compose UI `1.13` requires compileSdk 37.1 or later, so the build compiles against platform `android-37.2` via the minor-API-level DSL. targetSdk stays 36.
   - **Slider.** Material3 `1.5.0` dropped the value-based `Slider` overload with `thumb`/`track` slots; `SlimSlider` now drives a `SliderState` (rebuilt when `steps`/`valueRange` change, synced to the caller's value in a `SideEffect`). Checked on-device.
