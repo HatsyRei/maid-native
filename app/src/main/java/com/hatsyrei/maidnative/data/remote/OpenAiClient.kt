@@ -353,12 +353,26 @@ class OpenAiClient {
         val history = ArrayList<Turn>(messages.size)
         for (m in messages) {
             if (m.role != "assistant") {
-                history += if (m.role == "user") {
-                    // The model learns which message a file came with, not just that one exists.
-                    val notes = m.linkedFiles().map { "[Linked file: ${it.name}]" }
-                    Turn(m.role, (listOf(m.content) + notes).filter { it.isNotBlank() }.joinToString("\n\n"), m.attachments)
+                if (m.role != "user") {
+                    history += Turn(m.role, m.content)
+                    continue
+                }
+                // The model learns which message a file came with, not just that one exists.
+                val notes = m.linkedFiles().map { "[Linked file: ${it.name}]" }
+                val text = (listOf(m.content) + notes).filter { it.isNotBlank() }.joinToString("\n\n")
+                val previous = history.lastOrNull()
+                // Two user turns in a row (a compaction card and the message after it, or a
+                // message sent under one whose reply was deleted) go as one: strict chat
+                // templates such as Gemma's reject a conversation that does not alternate.
+                history += if (previous?.role == "user") {
+                    history.removeAt(history.size - 1)
+                    Turn(
+                        "user",
+                        listOf(previous.text, text).filter { it.isNotBlank() }.joinToString("\n\n"),
+                        previous.attachments + m.attachments,
+                    )
                 } else {
-                    Turn(m.role, m.content)
+                    Turn("user", text, m.attachments)
                 }
                 continue
             }

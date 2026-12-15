@@ -68,6 +68,19 @@ class ToolRequestTest {
     }
 
     @Test
+    fun `consecutive user turns are sent as one`() {
+        val json = request(
+            listOf(
+                MessageNode("r", "system", "sys", "r"),
+                MessageNode("c", "user", "Summary.", "r"),
+                MessageNode("u", "user", "Go on.", "r"),
+            ),
+        )
+        assertEquals(listOf("system", "user"), roles(json))
+        assertEquals("Summary.\n\nGo on.", json.getJSONArray("messages").getJSONObject(1).getString("content"))
+    }
+
+    @Test
     fun `the reply in flight follows the thread, placeholder dropped`() {
         val json = request(
             listOf(
