@@ -228,6 +228,14 @@ val FormatQuoteIcon: ImageVector by lazy {
     materialIcon("FormatQuote", "M6,17h3l2,-4V7H5v6h3zM14,17h3l2,-4V7h-6v6h3z")
 }
 
+/** Material `compress` (context compaction). */
+val CompressIcon: ImageVector by lazy {
+    materialIcon(
+        "Compress",
+        "M8,19h3v3h2v-3h3l-4,-4 -4,4zM16,4h-3L13,1h-2v3L8,4l4,4 4,-4zM4,9v2h16L20,9L4,9zM4,12h16v2H4z",
+    )
+}
+
 private fun materialIcon(name: String, pathData: String): ImageVector =
     ImageVector.Builder(
         name = name,

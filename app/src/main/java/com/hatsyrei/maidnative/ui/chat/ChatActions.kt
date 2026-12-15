@@ -30,6 +30,10 @@ class ChatActions(
     val newChat: () -> Unit,
     val openSettings: () -> Unit,
     val regenerate: (String) -> Unit,
+    /** Asks the model for a compaction card at the end of the active thread. */
+    val compact: () -> Unit,
+    /** Adds a compaction card the user wrote at the end of the active thread. */
+    val writeCompaction: (String) -> Unit,
     val deleteMessage: (String) -> Unit,
     val edit: (String, String, List<Attachment>, ToolCalls?, prefill: String) -> Unit,
     val revise: (String, String, List<Attachment>, prefill: String) -> Unit,

@@ -247,7 +247,43 @@ class ChatStatsTest {
         assertNull(stats.averageTtftMs)
     }
 
+    /** A compaction card replaces what came before it, in the size and in the counts. */
+    @Test
+    fun `a compaction card restarts the size and is not a message`() {
+        val card = MessageNode("c", "user", "sum", root = "r", metadata = Compaction.mark(emptyMap()))
+        val stats = ChatStats.of(
+            listOf(
+                system(),
+                user("u1", "a long opening message"),
+                assistant("a1", content = "a long reply"),
+                card,
+                user("u2", "q"),
+                assistant("a2", content = "ans", prompt = 20, completion = 5, promptChars = 4),
+            ),
+        )
+        assertEquals(ChatStats.SizeAccuracy.EXACT, stats.sizeAccuracy)
+        assertEquals(2, stats.userMessages)
+        assertEquals(2, stats.assistantMessages)
+    }
+
     // --- size accuracy ------------------------------------------------------
+
+    /** One the model wrote counts like a reply, and leaves its own summary as the size. */
+    @Test
+    fun `a generated card counts as a turn and sizes the thread from its summary`() {
+        val card = MessageNode(
+            "c", "user", "sum", root = "r",
+            metadata = TurnStats(promptTokens = 900, completionTokens = 40, genMs = 1000L, genTokens = 40, chars = 3)
+                .writeInto(Compaction.mark(emptyMap())),
+        )
+        val stats = ChatStats.of(listOf(system("sys"), user("u1"), assistant("a1", prompt = 800, completion = 100), card))
+        assertEquals(40, stats.conversationTokens)
+        // The root it does not count makes it a floor.
+        assertEquals(ChatStats.SizeAccuracy.AT_LEAST, stats.sizeAccuracy)
+        assertEquals(2, stats.assistantMessages)
+        assertEquals(1, stats.statsTurns)
+        assertEquals(40.0, stats.tokensPerSecond!!, 0.001)
+    }
 
     @Test
     fun `size is exact when the newest reply counted the thread as it stands`() {

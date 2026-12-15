@@ -26,6 +26,7 @@ import com.hatsyrei.maidnative.data.store.MessageStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatTitles
+import com.hatsyrei.maidnative.domain.Compaction
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
@@ -847,15 +848,52 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Regenerate an assistant reply as a new sibling branch (mirrors message-menu.tsx). */
+    /**
+     * Regenerate an assistant reply or a compaction card as a new sibling
+     * branch (mirrors message-menu.tsx).
+     */
     fun regenerate(messageId: String) {
         if (_state.value.busy) return
         val node = _state.value.mappings[messageId] ?: return
         val responseId = UUID.randomUUID().toString()
-        val next = MessageTree.branchNode(_state.value.mappings, messageId, responseId, "")
+        val metadata = if (Compaction.isCompaction(node)) Compaction.mark(emptyMap()) else emptyMap()
+        priorChild = node.parent?.let { _state.value.mappings[it]?.child }
+        val next = MessageTree.branchNode(_state.value.mappings, messageId, responseId, "", metadata)
         if (next === _state.value.mappings) return
         _state.update { it.copy(mappings = next) }
         startStream(node.root, responseId)
+    }
+
+    /** The branch a card being written replaced, shown again if the card is dropped. */
+    private var priorChild: String? = null
+
+    /** Ask the model for a compaction card at the end of the active thread. */
+    fun compact() {
+        if (_state.value.busy) return
+        val id = UUID.randomUUID().toString()
+        val (rootId, next) = appendCompaction(id, "") ?: return
+        priorChild = null
+        _state.update { it.copy(mappings = next) }
+        startStream(rootId, id)
+    }
+
+    /** Add a compaction card the user wrote at the end of the active thread. */
+    fun writeCompaction(content: String) {
+        val text = content.trim()
+        if (text.isEmpty()) return
+        mutateTree { appendCompaction(UUID.randomUUID().toString(), text)?.second ?: it }
+    }
+
+    /** Null when there is nothing a card could stand in for. */
+    private fun appendCompaction(id: String, content: String): Pair<String, Mappings>? {
+        val state = _state.value
+        val rootId = state.root ?: return null
+        val tail = MessageTree.getConversation(state.mappings, rootId).last()
+        if (tail.id == rootId || Compaction.isCompaction(tail)) return null
+        val next = MessageTree.addNode(
+            state.mappings, id, "user", content, rootId, tail.id, metadata = Compaction.mark(emptyMap()),
+        )
+        return if (next === state.mappings) null else rootId to next
     }
 
     /** Revise a user message: branch a new version and regenerate the reply. */
@@ -968,19 +1006,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(busy = true, error = null, streamingId = responseId) }
         _streaming.value = StreamingText(responseId)
         persist()
-        val conversation = MessageTree.getConversation(_state.value.mappings, rootId)
-        val servers = mcpServers.value
-        val fileTools = if (FileTools.name in s.enabledTools) {
-            FileTools.of(LinkedFileStore.inThread(conversation), documents)
+        val thread = MessageTree.getConversation(_state.value.mappings, rootId)
+        // A card is written from the thread before it, with nothing but the ask.
+        val compacting = Compaction.isCompaction(_state.value.mappings[responseId])
+        val conversation = if (compacting) {
+            Compaction.request(thread.takeWhile { it.id != responseId })
+        } else {
+            Compaction.context(thread)
+        }
+        val servers = if (compacting) emptyList() else mcpServers.value
+        // The whole thread: a file linked before the latest card is still the chat's.
+        val fileTools = if (FileTools.name in s.enabledTools && !compacting) {
+            FileTools.of(LinkedFileStore.inThread(thread), documents)
         } else {
             emptyList()
         }
-        val webSearch = if (WebSearch.name in s.enabledTools) {
+        val webSearch = if (WebSearch.name in s.enabledTools && !compacting) {
             WebSearch.of(WebSearch.active(searchEngines.value, s.searchEngine), s.allowCleartext)
         } else {
             emptyList()
         }
-        val builtIns = Tools.enabled(s.enabledTools) + webSearch
+        val builtIns = if (compacting) emptyList() else Tools.enabled(s.enabledTools) + webSearch
         // What "Don't ask again" changes for each tool that asks.
         askTargets = buildMap {
             builtIns.filter { it.name in s.askTools }.forEach { put(it.name, AskTarget.Switch(it.name)) }
@@ -994,7 +1040,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }
         // Ahead of the reply, so a single-slot server reads the shared thread once, for both.
-        val titleSent = requestTitle(rootId, responseId, config, tools, conversation, done)
+        val titleSent = if (compacting) null else requestTitle(rootId, responseId, config, tools, conversation, done)
         var failed = false
         stream.start(
             config = config,
@@ -1002,7 +1048,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             tools = tools,
             ask = askTargets.keys,
             // Read off the message being answered, so a regenerated reply starts the same way.
-            prefill = Prefill.of(_state.value.mappings[responseId]?.parent?.let { _state.value.mappings[it] }),
+            prefill = if (compacting) "" else Prefill.of(_state.value.mappings[responseId]?.parent?.let { _state.value.mappings[it] }),
             // Sent at the same moment, the reply usually got there first and the
             // title then waited out the whole reply on a single-slot server.
             after = titleSent,
@@ -1033,7 +1079,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             },
             onFinish = {
                 done.complete(!failed)
-                finishStreaming()
+                finishStreaming(completed = !failed)
             },
         )
     }
@@ -1072,7 +1118,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (title == null) {
                 if (!done.await() || !ChatTitles.untitled(_state.value.mappings[rootId])) return@launch
-                title = generateTitle(titleConfig, ChatTitles.request(MessageTree.getConversation(_state.value.mappings, rootId)), tools)
+                title = generateTitle(
+                    titleConfig,
+                    ChatTitles.request(Compaction.context(MessageTree.getConversation(_state.value.mappings, rootId))),
+                    tools,
+                )
             }
             if (title != null) applyTitle(rootId, title)
         }
@@ -1162,10 +1212,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         // `onFinish` dies with the job, so the commit happens here instead.
         stream.cancel()
         replyDone?.complete(false)
-        finishStreaming()
+        finishStreaming(completed = false)
     }
 
-    private fun finishStreaming() {
+    /** [completed] is false for an error or a Stop, which a reply survives and a card does not. */
+    private fun finishStreaming(completed: Boolean = true) {
         GenerationService.stop()
         if (!_state.value.busy) return
         // Commit the accumulated reply into the tree in a single map write, then
@@ -1174,16 +1225,36 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val text = stream.committedText()
         val stats = stream.finalStats()
         val calls = stream.committedCalls()
-        val committed = if (id != null) {
+        val current = _state.value.mappings
+        val committed = when {
+            id == null -> current
+            Compaction.isCompaction(current[id]) -> {
+                // The card is the summary alone: it is replayed as a user turn,
+                // where a trace would read as the user's own words.
+                val summary = Reasoning.split(text).first.orEmpty().trim()
+                // A cut-off summary would silently drop whatever it never got to,
+                // so only a finished one is kept; the branch shown before comes back.
+                if (!completed || summary.isEmpty()) {
+                    val parent = current[id]?.parent
+                    val restored = MessageTree.deleteNode(current, id)
+                    val previous = priorChild?.takeIf { it in restored }
+                    if (parent != null && previous != null) MessageTree.setChild(restored, parent, previous) else restored
+                } else {
+                    // Counted against the summary as kept, as a reply's is against its body.
+                    MessageTree.updateContent(current, id, { summary }, metadata = {
+                        stats.copy(chars = summary.length).writeInto(it)
+                    })
+                }
+            }
             // The anchor the count is read against later: an edit moves the body
             // away from the length that was counted, and the comparison is all a
             // qualified figure needs.
-            val counted = stats.copy(chars = text.length)
-            MessageTree.updateContent(_state.value.mappings, id, { text }, metadata = {
-                counted.writeInto(ToolCallStore.writeInto(calls, it))
-            })
-        } else {
-            _state.value.mappings
+            else -> {
+                val counted = stats.copy(chars = text.length)
+                MessageTree.updateContent(current, id, { text }, metadata = {
+                    counted.writeInto(ToolCallStore.writeInto(calls, it))
+                })
+            }
         }
         _state.update { it.copy(mappings = committed, busy = false, streamingId = null) }
         _streaming.value = null

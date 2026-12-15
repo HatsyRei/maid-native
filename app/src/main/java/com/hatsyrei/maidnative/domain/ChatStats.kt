@@ -28,6 +28,7 @@ data class ChatStats(
     /** How far [conversationTokens] can be trusted. */
     val sizeAccuracy: SizeAccuracy = SizeAccuracy.EXACT,
     val userMessages: Int = 0,
+    /** Replies, plus compaction cards the model wrote. */
     val assistantMessages: Int = 0,
     /** Assistant replies that carried timing, i.e. the sample behind the averages. */
     val statsTurns: Int = 0,
@@ -72,7 +73,49 @@ data class ChatStats(
             var speedTokens = 0L
             var speedMs = 0L
 
+            fun time(stats: TurnStats, content: String) {
+                val gen = stats.genMs
+                // A stopped reply's duration measures when the user lost
+                // patience, not what the endpoint was doing, so averaging it in
+                // would drag the response time toward however fast they are on
+                // the button. Its time to first token is still a real reading.
+                if (gen != null && !stats.stopped) {
+                    timedTurns++
+                    responseMs += gen + (stats.ttftMs ?: 0L)
+                    // Pool each turn's own tokens and time rather than its rate,
+                    // so a long reply weighs more than a short one. An edited
+                    // body's count no longer describes what was timed.
+                    val produced = stats.genTokens
+                    if (produced != null && gen > 0L &&
+                        stats.bound(content) == TurnStats.Bound.EXACT
+                    ) {
+                        speedTokens += produced
+                        speedMs += gen
+                    }
+                }
+                stats.ttftMs?.let { ttftTurns++; ttftMs += it }
+            }
+
+            // The root is replayed whatever a compaction card leaves out.
+            val rootChars = conversation.firstOrNull()?.takeIf { it.parent == null }?.content?.length ?: 0
             for (node in conversation) {
+                if (Compaction.isCompaction(node)) {
+                    // What came before a card is no longer sent.
+                    if (node.content.isBlank()) continue
+                    threadChars = rootChars + node.content.length
+                    val stats = node.stats()
+                    // One the user wrote is not a turn; one the model wrote counts like a reply.
+                    if (stats.isEmpty) continue
+                    assistants++
+                    // Its prompt was the context it replaced, so the size it leaves
+                    // is its own summary: a floor, as the root goes uncounted.
+                    if (stats.completionTokens != null) {
+                        lastTotal = stats.completionTokens
+                        countedChars = stats.chars ?: node.content.length
+                    }
+                    time(stats, node.content)
+                    continue
+                }
                 // Includes the system root, which is replayed on every request
                 // like any other message.
                 threadChars += node.content.length
@@ -91,27 +134,7 @@ data class ChatStats(
                     lastTotal = stats.totalTokens
                     countedChars = stats.countedChars ?: threadChars
                 }
-
-                val gen = stats.genMs
-                // A stopped reply's duration measures when the user lost
-                // patience, not what the endpoint was doing, so averaging it in
-                // would drag the response time toward however fast they are on
-                // the button. Its time to first token is still a real reading.
-                if (gen != null && !stats.stopped) {
-                    timedTurns++
-                    responseMs += gen + (stats.ttftMs ?: 0L)
-                    // Pool each turn's own tokens and time rather than its rate,
-                    // so a long reply weighs more than a short one. An edited
-                    // body's count no longer describes what was timed.
-                    val produced = stats.genTokens
-                    if (produced != null && gen > 0L &&
-                        stats.bound(node.content) == TurnStats.Bound.EXACT
-                    ) {
-                        speedTokens += produced
-                        speedMs += gen
-                    }
-                }
-                stats.ttftMs?.let { ttftTurns++; ttftMs += it }
+                time(stats, node.content)
             }
 
             val counted = countedChars

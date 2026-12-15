@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -42,12 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,7 +191,9 @@ internal fun SystemPromptCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = if (expanded) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .animateContentSize(),
         )
     }
 }
@@ -309,38 +314,7 @@ internal fun MessageItem(
         MessageHeader(
             name = if (isUser) userName else assistantName,
             avatar = if (isUser) userAvatar else assistantAvatar,
-            controls = {
-                if (siblingCount > 1) {
-                    IconButton(
-                        onClick = onPrevBranch,
-                        enabled = siblingIndex > 0 && !busy,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.chat_previous_branch),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        text = "${siblingIndex + 1} / $siblingCount",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    IconButton(
-                        onClick = onNextBranch,
-                        enabled = siblingIndex < siblingCount - 1 && !busy,
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(R.string.chat_next_branch),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
+            controls = { BranchControls(siblingIndex, siblingCount, busy, onPrevBranch, onNextBranch) },
         )
         val attachments = node.attachments
         if (attachments.isNotEmpty()) {
@@ -457,32 +431,212 @@ internal fun MessageItem(
         // Absent rather than "N/A" when unknown: a label repeated down every
         // message of a pre-stats conversation would be noise, and a reply still
         // streaming has no counts yet, so this doubles as a done marker.
-        if (node.role == "assistant") {
-            val resources = LocalResources.current
-            val stopped = stringResource(R.string.chat_footnote_stopped)
-            val footnote = remember(node.metadata, node.content, resources, stopped) {
-                formatTurnFootnote(
-                    node.stats(),
-                    node.content,
-                    tokens = { count, formatted ->
-                        resources.getQuantityString(R.plurals.chat_footnote_tokens, count, formatted)
-                    },
-                    stopped = stopped,
+        if (node.role == "assistant") TurnFootnote(node)
+    }
+}
+
+/** What generating [node] cost, under its body; nothing when it recorded nothing. */
+@Composable
+private fun ColumnScope.TurnFootnote(node: MessageNode) {
+    val resources = LocalResources.current
+    val stopped = stringResource(R.string.chat_footnote_stopped)
+    val footnote = remember(node.metadata, node.content, resources, stopped) {
+        formatTurnFootnote(
+            node.stats(),
+            node.content,
+            tokens = { count, formatted ->
+                resources.getQuantityString(R.plurals.chat_footnote_tokens, count, formatted)
+            },
+            stopped = stopped,
+        )
+    }
+    if (footnote != null) {
+        Text(
+            text = footnote,
+            style = MaterialTheme.typography.labelSmall,
+            // Dimmer than any body text, so it reads as chrome rather
+            // than as the tail end of the reply.
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.End)
+                .padding(top = 12.dp),
+        )
+    }
+}
+
+/**
+ * A compaction card: the text sent in place of everything above it. Collapsed to
+ * one line like the system prompt, tap to expand; open while it streams in.
+ */
+@Composable
+internal fun CompactionCard(
+    node: MessageNode,
+    siblingIndex: Int,
+    siblingCount: Int,
+    busy: Boolean,
+    ready: Boolean,
+    onRegenerate: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onPrevBranch: () -> Unit,
+    onNextBranch: () -> Unit,
+    streamingState: StreamingMarkdownState? = null,
+    streaming: State<StreamingText?>? = null,
+) {
+    val live = streaming?.value?.takeIf { it.id == node.id }
+    // Saveable, so a card scrolled out of the list keeps its state when it comes back.
+    var expanded by rememberSaveable(node.id) { mutableStateOf(false) }
+    // Opened once as it starts streaming, so the summary can be watched; after that it is the user's.
+    var opened by rememberSaveable(node.id) { mutableStateOf(false) }
+    val generating = live != null
+    LaunchedEffect(generating) {
+        if (generating && !opened) {
+            opened = true
+            expanded = true
+        }
+    }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val menu = rememberTapMenu(remember(node.id) { "message:${node.id}" })
+    val closeMenu = menu::close
+
+    MessageCard(
+        pressed = menu.pressed,
+        gestures = Modifier.tapMenuGestures(menu, onTap = { expanded = !expanded }),
+    ) {
+        Box {
+            TapContextMenu(
+                expanded = menu.expanded,
+                touchOffset = menu.touchOffset,
+                onDismiss = closeMenu,
+            ) {
+                MenuOption(
+                    text = stringResource(R.string.chat_regenerate),
+                    trailingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                    enabled = !busy && ready,
+                    onClick = { closeMenu(); onRegenerate() },
                 )
-            }
-            if (footnote != null) {
-                Text(
-                    text = footnote,
-                    style = MaterialTheme.typography.labelSmall,
-                    // Dimmer than any body text, so it reads as chrome rather
-                    // than as the tail end of the reply.
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .padding(top = 12.dp),
+                MenuOption(
+                    text = stringResource(R.string.chat_modify),
+                    trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    enabled = !busy,
+                    onClick = { closeMenu(); onEdit() },
+                )
+                MenuOption(
+                    text = stringResource(R.string.action_copy),
+                    trailingIcon = { Icon(ContentCopyIcon, contentDescription = null) },
+                    onClick = {
+                        closeMenu()
+                        scope.launch {
+                            clipboard.setClipEntry(
+                                ClipEntry(ClipData.newPlainText("message", live?.text ?: node.content)),
+                            )
+                        }
+                    },
+                )
+                MenuOption(
+                    text = stringResource(R.string.action_delete),
+                    textColor = MaterialTheme.colorScheme.error,
+                    trailingIcon = {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    enabled = !busy,
+                    onClick = { closeMenu(); onDelete() },
                 )
             }
         }
+        MessageHeader(
+            name = stringResource(R.string.chat_compaction),
+            avatar = null,
+            showAvatar = false,
+            controls = { BranchControls(siblingIndex, siblingCount, busy, onPrevBranch, onNextBranch) },
+        )
+        // Blank until the summary itself starts, which a thinking model may take a while over.
+        val waiting = live != null && live.text.isBlank()
+        // Both halves animate at once, so the card's height runs from one line to the full text.
+        AnimatedVisibility(
+            visible = !expanded,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            Text(
+                text = if (waiting) "…" else live?.text ?: node.content,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            when {
+                waiting -> Text(
+                    text = "…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                // The parser state lives above the list, so collapsing mid-stream loses nothing.
+                live != null && streamingState != null -> StreamingMarkdownText(
+                    state = streamingState,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                else -> MarkdownText(
+                    markdown = node.content,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        // Outside the fold, so the cost shows on a collapsed card too.
+        TurnFootnote(node)
+    }
+}
+
+/** Previous / counter / next, for a message with siblings; nothing for an only child. */
+@Composable
+private fun RowScope.BranchControls(
+    siblingIndex: Int,
+    siblingCount: Int,
+    busy: Boolean,
+    onPrevBranch: () -> Unit,
+    onNextBranch: () -> Unit,
+) {
+    if (siblingCount <= 1) return
+    IconButton(
+        onClick = onPrevBranch,
+        enabled = siblingIndex > 0 && !busy,
+        modifier = Modifier.size(28.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = stringResource(R.string.chat_previous_branch),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Text(
+        text = "${siblingIndex + 1} / $siblingCount",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+    IconButton(
+        onClick = onNextBranch,
+        enabled = siblingIndex < siblingCount - 1 && !busy,
+        modifier = Modifier.size(28.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = stringResource(R.string.chat_next_branch),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -586,11 +740,12 @@ private fun MessageHeader(
     name: String,
     avatar: Painter?,
     controls: @Composable RowScope.() -> Unit,
+    showAvatar: Boolean = true,
 ) {
     Layout(
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LocalChatAppearance.current.avatarSize?.let { size ->
+                LocalChatAppearance.current.avatarSize?.takeIf { showAvatar }?.let { size ->
                     Avatar(painter = avatar, name = name, size = size)
                     Spacer(Modifier.width(12.dp))
                 }

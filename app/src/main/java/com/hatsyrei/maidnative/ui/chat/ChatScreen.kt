@@ -57,6 +57,7 @@ import com.hatsyrei.maidnative.domain.ChatStats
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Prefill
 import com.hatsyrei.maidnative.domain.PromptPreset
+import com.hatsyrei.maidnative.domain.Compaction
 import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.LinkedFileStore
@@ -206,6 +207,14 @@ fun ChatScreen(
             initialCalls = current.calls,
             initialPrefill = current.prefill,
             onDismiss = dismiss,
+            title = stringResource(
+                when {
+                    current.compaction -> R.string.chat_compaction
+                    current.revise -> R.string.dialog_revise_message
+                    else -> R.string.dialog_edit_message
+                },
+            ),
+            description = if (current.compaction) stringResource(R.string.chat_compaction_description) else null,
             onConfirm = { text, attachments, calls, prefill ->
                 if (current.revise) {
                     actions.revise(current.id, text, attachments, prefill)
@@ -214,6 +223,20 @@ fun ChatScreen(
                 }
                 dismiss()
             },
+        )
+
+        ChatDialog.WriteCompaction -> EditDialog(
+            initial = "",
+            revise = false,
+            initialAttachments = emptyList(),
+            initialCalls = null,
+            onDismiss = dismiss,
+            onConfirm = { text, _, _, _ ->
+                actions.writeCompaction(text)
+                dismiss()
+            },
+            title = stringResource(R.string.chat_write_compaction),
+            description = stringResource(R.string.chat_compaction_description),
         )
 
         is ChatDialog.Rename -> TextInputDialog(
@@ -450,11 +473,30 @@ private fun ChatScaffold(
                     items(
                         conversation,
                         key = { it.id },
-                        contentType = { it.role },
+                        contentType = { if (Compaction.isCompaction(it)) "compaction" else it.role },
                     ) { node ->
                         val siblings = node.parent?.let { childrenByParent[it] }
                             ?: emptyList()
                         val index = siblings.indexOfFirst { it.id == node.id }
+                        if (Compaction.isCompaction(node)) {
+                            CompactionCard(
+                                node = node,
+                                siblingIndex = index,
+                                siblingCount = siblings.size,
+                                busy = state.busy,
+                                ready = ready,
+                                onRegenerate = { actions.regenerate(node.id) },
+                                onEdit = {
+                                    onDialog(ChatDialog.Edit(node.id, node.content, false, emptyList(), compaction = true))
+                                },
+                                onDelete = { onDialog(ChatDialog.DeleteMessage(node.id)) },
+                                onPrevBranch = { node.parent?.let(actions.prevBranch) },
+                                onNextBranch = { node.parent?.let(actions.nextBranch) },
+                                streamingState = streamingMarkdown.takeIf { node.id == streamingId },
+                                streaming = streaming.takeIf { node.id == streamingId },
+                            )
+                            return@items
+                        }
                         MessageItem(
                             node = node,
                             siblingIndex = index,
@@ -511,6 +553,7 @@ private fun ChatScaffold(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
                 )
             }
+            val tail = remember(state.mappings, state.root) { state.conversation.lastOrNull() }
             Composer(
                 enabled = state.ready,
                 busy = state.busy,
@@ -528,6 +571,10 @@ private fun ChatScaffold(
                 onStop = actions.stop,
                 prefill = state.pendingPrefill,
                 onPrefill = actions.setPrefill,
+                // A card needs something before it, and one straight after another stands in for nothing new.
+                canCompact = !state.busy && tail != null && !Compaction.isCompaction(tail),
+                onCompact = actions.compact,
+                onWriteCompaction = { onDialog(ChatDialog.WriteCompaction) },
             )
         }
     }

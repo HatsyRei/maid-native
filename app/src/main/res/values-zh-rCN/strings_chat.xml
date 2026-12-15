@@ -19,6 +19,10 @@
     <string name="chat_prefill">预填回复</string>
     <string name="chat_prefill_description">回复将以此文本开头，由模型接着续写。不支持预填的端点可能会忽略它或拒绝请求。</string>
     <string name="chat_prefill_name">回复预填</string>
+    <string name="chat_compact">压缩上下文</string>
+    <string name="chat_write_compaction">手动编写压缩</string>
+    <string name="chat_compaction">上下文压缩</string>
+    <string name="chat_compaction_description">仅系统提示词、此卡片及其后的消息会发送给模型。</string>
     <string name="chat_remove_item">移除 %1$s</string>
 
     <string name="chat_system">系统</string>

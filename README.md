@@ -43,6 +43,11 @@ Click any screenshot to view it full size.</sub>
   reject it).
 - **Automatic chat titles** — opt-in: alongside its reply, the model names a
   chat still called "New chat", at the cost of one short extra request.
+- **Context compaction** — **Compact** in the `+` menu has the model summarise
+  the chat into a compaction card, or **Write compaction** lets you write one.
+  Only the system prompt, the latest card and the messages after it are sent;
+  everything before stays in the chat to read. Cards collapse like the system
+  prompt and can be regenerated (as a new branch), modified or deleted.
 - **Chat import / export** — per-chat, multi-file import, and backup-all via the
   Storage Access Framework, in the RN-compatible JSON format.
 - **LAN endpoint discovery** — scan your subnet (configurable port and prefix)

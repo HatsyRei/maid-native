@@ -48,7 +48,10 @@ internal sealed interface ChatDialog {
         /** An assistant reply's tool calls; null for a message that cannot have any. */
         val calls: ToolCalls? = null,
         val prefill: String = "",
+        val compaction: Boolean = false,
     ) : ChatDialog
+
+    data object WriteCompaction : ChatDialog
 
     data class Rename(val id: String, val initial: String) : ChatDialog
     data class SystemPrompt(val initial: String) : ChatDialog
@@ -79,6 +82,8 @@ internal fun EditDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, List<Attachment>, ToolCalls?, prefill: String) -> Unit,
     initialPrefill: String = "",
+    title: String = stringResource(if (revise) R.string.dialog_revise_message else R.string.dialog_edit_message),
+    description: String? = null,
 ) {
     val text = rememberTextFieldState(initial)
     var attachments by remember { mutableStateOf(initialAttachments) }
@@ -123,9 +128,17 @@ internal fun EditDialog(
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        text = stringResource(if (revise) R.string.dialog_revise_message else R.string.dialog_edit_message),
+                        text = title,
                         style = MaterialTheme.typography.headlineSmall,
                     )
+                    if (description != null) {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
+                    }
                     OutlinedTextField(
                         state = text,
                         // `AlertDialog` used to supply this through its text slot.

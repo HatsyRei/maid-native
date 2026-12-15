@@ -96,6 +96,7 @@ import com.hatsyrei.maidnative.ui.icons.AddIcon
 import com.hatsyrei.maidnative.ui.icons.ArrowUpwardIcon
 import com.hatsyrei.maidnative.ui.icons.AudiotrackIcon
 import com.hatsyrei.maidnative.ui.icons.CloseIcon
+import com.hatsyrei.maidnative.ui.icons.CompressIcon
 import com.hatsyrei.maidnative.ui.icons.DescriptionIcon
 import com.hatsyrei.maidnative.ui.icons.FolderOpenIcon
 import com.hatsyrei.maidnative.ui.icons.FormatQuoteIcon
@@ -155,6 +156,9 @@ internal fun Composer(
     onStop: () -> Unit,
     prefill: String = "",
     onPrefill: (String) -> Unit = {},
+    canCompact: Boolean = false,
+    onCompact: () -> Unit = {},
+    onWriteCompaction: () -> Unit = {},
     nameplate: Painter? = LocalNameplate.current,
 ) {
     val input = rememberTextFieldState()
@@ -247,6 +251,9 @@ internal fun Composer(
                     onPick = onAttach,
                     onLink = onLinkFile,
                     onPrefill = { editingPrefill = true },
+                    canCompact = canCompact,
+                    onCompact = onCompact,
+                    onWriteCompaction = onWriteCompaction,
                 )
                 BasicTextField(
                     state = input,
@@ -393,6 +400,9 @@ private fun AttachButton(
     onPick: (Uri, Attachment.Kind) -> Unit,
     onLink: (uri: Uri, created: Boolean) -> Unit,
     onPrefill: () -> Unit,
+    canCompact: Boolean,
+    onCompact: () -> Unit,
+    onWriteCompaction: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // Opened over the keyboard, the menu must not take focus: the IME would
@@ -522,6 +532,25 @@ private fun AttachButton(
                 onClick = {
                     open = false
                     onPrefill()
+                },
+            )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            MenuOption(
+                text = stringResource(R.string.chat_compact),
+                trailingIcon = { Icon(CompressIcon, contentDescription = null) },
+                enabled = canCompact,
+                onClick = {
+                    open = false
+                    onCompact()
+                },
+            )
+            MenuOption(
+                text = stringResource(R.string.chat_write_compaction),
+                trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                enabled = canCompact,
+                onClick = {
+                    open = false
+                    onWriteCompaction()
                 },
             )
         }

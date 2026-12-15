@@ -100,6 +100,8 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             newChat = viewModel::newChat,
             openSettings = { screen = Screen.Settings },
             regenerate = viewModel::regenerate,
+            compact = viewModel::compact,
+            writeCompaction = viewModel::writeCompaction,
             deleteMessage = viewModel::deleteMessage,
             edit = viewModel::editMessage,
             revise = viewModel::revise,
