@@ -173,7 +173,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     // Library messages (DNS, sockets, TLS) are passed through as worded.
     private fun Throwable.userMessage(): String? = when (this) {
-        is HttpStatusException -> code?.let { text(R.string.error_http_status, it) } ?: text(R.string.error_request_failed)
+        is HttpStatusException -> when {
+            code != null && detail != null -> text(R.string.error_http_status_detail, code, detail)
+            code != null -> text(R.string.error_http_status, code)
+            else -> text(R.string.error_request_failed)
+        }
         is NoLocalAddressException -> text(R.string.error_scan_no_address)
         else -> message
     }

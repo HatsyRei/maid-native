@@ -29,8 +29,43 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
-/** The endpoint refused a request; [code] is null when no response said why. */
-class HttpStatusException(val code: Int?) : IOException(if (code != null) "HTTP $code" else "Request failed")
+/**
+ * The endpoint refused a request; [code] is null when no response said why.
+ * [detail] is the reason its body gave, as worded, when it gave a readable one.
+ */
+class HttpStatusException(
+    val code: Int?,
+    val detail: String? = null,
+) : IOException(if (code != null) "HTTP $code" else "Request failed") {
+    companion object {
+        private const val MAX_DETAIL = 500
+
+        /**
+         * The message in an error body. There is no standard shape: OpenAI-style
+         * servers send `{"error":{"message":…}}`, others `{"error":"…"}`,
+         * `{"message":…}` or `{"detail":…}`, or plain text. An HTML page says
+         * nothing useful in one line, so it is left out.
+         */
+        fun detailOf(body: String?): String? {
+            val text = body?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val json = runCatching { JSONObject(text) }.getOrNull()
+            val message = if (json != null) {
+                val error = json.opt("error")
+                (error as? JSONObject)?.stringOrNull("message")
+                    ?: (error as? String)
+                    ?: json.stringOrNull("message")
+                    ?: json.stringOrNull("detail")
+            } else {
+                text.takeUnless { it.startsWith("<") }
+            }
+            val line = message?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return if (line.length > MAX_DETAIL) line.take(MAX_DETAIL - 1) + "…" else line
+        }
+
+        private fun JSONObject.stringOrNull(key: String): String? =
+            (opt(key) as? String)?.takeIf { it.isNotBlank() }
+    }
+}
 
 /**
  * OpenAI-compatible client (models + streaming chat completions). Replaces the
@@ -111,7 +146,7 @@ class OpenAiClient {
             .build()
         val entries = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw HttpStatusException(response.code)
+                throw HttpStatusException(response.code, HttpStatusException.detailOf(errorBody(response)))
             }
             val body = response.body.string()
             val data = JSONObject(body).optJSONArray("data") ?: JSONArray()
@@ -291,7 +326,8 @@ class OpenAiClient {
             }
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: okhttp3.Response?) {
-                close(t ?: HttpStatusException(response?.code))
+                // The body is still open here.
+                close(t ?: HttpStatusException(response?.code, response?.let { HttpStatusException.detailOf(errorBody(it)) }))
             }
         }
 
@@ -457,6 +493,9 @@ class OpenAiClient {
         return body.json("],").json(payload.toString().substring(1)).build()
     }
 
+    private fun errorBody(response: okhttp3.Response): String? =
+        runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrNull()
+
     private fun Request.Builder.applyAuth(apiKey: String): Request.Builder {
         val key = apiKey.ifEmpty { "local-openai-compatible" }
         return header("Authorization", "Bearer $key")
@@ -606,5 +645,8 @@ class OpenAiClient {
         // `chat_template_kwargs.enable_thinking`. Anything else is treated as a
         // strict OpenAI-compatible endpoint, where the argument would 400.
         private val THINKING_CONTROL_VENDORS = setOf("llamacpp", "vllm")
+
+        /** Read of an error body; an error page can be anything. */
+        private const val ERROR_BODY_BYTES = 64L * 1024
     }
 }
