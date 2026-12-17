@@ -1,0 +1,5 @@
+- Compact long chats: Compact in a chat's Properties replaces earlier messages with a summary card, or write your own with Compaction in the + menu.
+- Set a chat's context size in Properties to get a warning as the chat fills it.
+- Endpoint errors show the server's own reason, and can be dismissed.
+- Fixed requests strict servers rejected after a reply was deleted.
+- The system prompt card animates when it opens and closes.
