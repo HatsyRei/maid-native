@@ -27,6 +27,7 @@ import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
+import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
@@ -107,6 +108,8 @@ data class ChatUiState(
     val credentialNotice: String? = null,
     /** The node a stream is filling; its text is published via [ChatViewModel.streaming]. */
     val streamingId: String? = null,
+    /** Per chat, the context warning level last dismissed; kept for the session only. */
+    val dismissedWarnings: Map<String, Int> = emptyMap(),
 ) {
     /**
      * Visible conversation = active thread from root, skipping the system node.
@@ -623,6 +626,25 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val t = title.trim().ifEmpty { ConversationDefaults.CHAT_TITLE }
         mutateTree { MessageTree.updateContent(it, rootId, { c -> c }, { m -> m + ("title" to t) }) }
     }
+
+    /**
+     * Set chat [rootId]'s context size; null clears it. Written past the busy
+     * guard, like a title: only the root's metadata changes.
+     */
+    fun setContextSize(rootId: String, size: Int?) {
+        val current = _state.value.mappings
+        if (rootId !in current) return
+        val next = MessageTree.updateContent(current, rootId, { it }, { m -> ContextLimit.writeInto(size, m) })
+        if (next === current) return
+        _state.update { it.copy(mappings = next) }
+        persist()
+    }
+
+    fun dismissError() = _state.update { it.copy(error = null) }
+
+    /** Hide chat [rootId]'s context warning until it reaches a level above [level]. */
+    fun dismissContextWarning(rootId: String, level: Int) =
+        _state.update { it.copy(dismissedWarnings = it.dismissedWarnings + (rootId to level)) }
 
     /** Delete an entire conversation (root + descendants). */
     fun deleteChat(rootId: String) = deleteSubtree(rootId)

@@ -3,6 +3,7 @@ package com.hatsyrei.maidnative.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,10 @@ internal fun TextInputDialog(
     label: String? = null,
     multiline: Boolean = false,
     supportingText: ((String) -> String)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    /** Whether the trimmed text may be confirmed; by default, anything but blank. */
+    valid: (String) -> Boolean = { it.isNotEmpty() },
+    placeholder: String? = null,
 ) {
     val text = rememberTextFieldState(initial)
     val trimmed = text.text.toString().trim()
@@ -52,6 +57,8 @@ internal fun TextInputDialog(
                 OutlinedTextField(
                     state = text,
                     label = label?.let { { Text(it) } },
+                    placeholder = placeholder?.let { { Text(it) } },
+                    keyboardOptions = keyboardOptions,
                     lineLimits = if (multiline) {
                         TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 8)
                     } else {
@@ -67,7 +74,7 @@ internal fun TextInputDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(trimmed) }, enabled = trimmed.isNotEmpty()) {
+            TextButton(onClick = { onConfirm(trimmed) }, enabled = valid(trimmed)) {
                 Text(confirmLabel)
             }
         },

@@ -156,8 +156,7 @@ internal fun Composer(
     onStop: () -> Unit,
     prefill: String = "",
     onPrefill: (String) -> Unit = {},
-    canCompact: Boolean = false,
-    onCompact: () -> Unit = {},
+    canWriteCompaction: Boolean = false,
     onWriteCompaction: () -> Unit = {},
     nameplate: Painter? = LocalNameplate.current,
 ) {
@@ -251,8 +250,7 @@ internal fun Composer(
                     onPick = onAttach,
                     onLink = onLinkFile,
                     onPrefill = { editingPrefill = true },
-                    canCompact = canCompact,
-                    onCompact = onCompact,
+                    canWriteCompaction = canWriteCompaction,
                     onWriteCompaction = onWriteCompaction,
                 )
                 BasicTextField(
@@ -400,8 +398,7 @@ private fun AttachButton(
     onPick: (Uri, Attachment.Kind) -> Unit,
     onLink: (uri: Uri, created: Boolean) -> Unit,
     onPrefill: () -> Unit,
-    canCompact: Boolean,
-    onCompact: () -> Unit,
+    canWriteCompaction: Boolean,
     onWriteCompaction: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -534,20 +531,10 @@ private fun AttachButton(
                     onPrefill()
                 },
             )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             MenuOption(
-                text = stringResource(R.string.chat_compact),
+                text = stringResource(R.string.chat_compaction),
                 trailingIcon = { Icon(CompressIcon, contentDescription = null) },
-                enabled = canCompact,
-                onClick = {
-                    open = false
-                    onCompact()
-                },
-            )
-            MenuOption(
-                text = stringResource(R.string.chat_write_compaction),
-                trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                enabled = canCompact,
+                enabled = canWriteCompaction,
                 onClick = {
                     open = false
                     onWriteCompaction()

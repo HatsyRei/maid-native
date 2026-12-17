@@ -5,6 +5,7 @@
     <string name="action_rename">重命名</string>
     <string name="action_edit">编辑</string>
     <string name="action_close">关闭</string>
+    <string name="action_dismiss">关闭</string>
     <string name="action_copy">复制</string>
     <string name="action_back">返回</string>
     <string name="action_remove">移除</string>

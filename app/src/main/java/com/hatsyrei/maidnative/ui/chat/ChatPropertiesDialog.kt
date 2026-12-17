@@ -1,23 +1,37 @@
 package com.hatsyrei.maidnative.ui.chat
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.domain.ChatStats
+import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.ui.common.AppDialog
+import com.hatsyrei.maidnative.ui.common.TextInputDialog
 
 /**
  * Statistics and linked files for one conversation.
@@ -31,11 +45,26 @@ import com.hatsyrei.maidnative.ui.common.AppDialog
 internal fun ChatPropertiesDialog(
     title: String,
     stats: ChatStats,
+    contextSize: Int?,
     files: List<LinkedFile>,
     onOpenFile: (LinkedFile) -> Unit,
     onUnlinkFile: (LinkedFile) -> Unit,
+    onSetContextSize: (Int?) -> Unit,
+    canCompact: Boolean,
+    onCompact: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var editingSize by remember { mutableStateOf(false) }
+    if (editingSize) {
+        ContextSizeDialog(
+            initial = contextSize,
+            onDismiss = { editingSize = false },
+            onConfirm = {
+                onSetContextSize(it)
+                editingSize = false
+            },
+        )
+    }
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, maxLines = 2) },
@@ -44,6 +73,12 @@ internal fun ChatPropertiesDialog(
                 StatRow(
                     stringResource(R.string.properties_conversation_size),
                     stats.conversationTokens.tokens(stats.sizeAccuracy),
+                )
+                StatRow(
+                    stringResource(R.string.properties_context_size),
+                    contextSize?.let { pluralStringResource(R.plurals.properties_tokens, it, it.formatted()) }
+                        ?: stringResource(R.string.context_size_none),
+                    onEdit = { editingSize = true },
                 )
                 StatRow(stringResource(R.string.properties_average_speed), stats.tokensPerSecond.tokensPerSecond())
                 StatRow(stringResource(R.string.properties_average_response), stats.averageResponseMs.duration())
@@ -71,16 +106,42 @@ internal fun ChatPropertiesDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         },
+        neutralButton = {
+            TextButton(onClick = onCompact, enabled = canCompact) { Text(stringResource(R.string.chat_compact)) }
+        },
     )
 }
 
+/** The context size a chat is meant to fit; blank clears it. */
 @Composable
-private fun StatRow(label: String, value: String) {
+internal fun ContextSizeDialog(
+    initial: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: (Int?) -> Unit,
+) {
+    TextInputDialog(
+        title = stringResource(R.string.properties_context_size),
+        initial = initial?.toString().orEmpty(),
+        confirmLabel = stringResource(R.string.action_save),
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(ContextLimit.parse(it)) },
+        description = stringResource(R.string.context_size_description),
+        placeholder = stringResource(R.string.context_size_none),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        valid = { it.isEmpty() || ContextLimit.parse(it) != null },
+    )
+}
+
+/** [onEdit] makes the row a button, marked with a pencil. */
+@Composable
+private fun StatRow(label: String, value: String, onEdit: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
@@ -88,11 +149,23 @@ private fun StatRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(end = 16.dp),
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.End,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.End,
+            )
+            if (onEdit != null) {
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(16.dp),
+                )
+            }
+        }
     }
 }
 

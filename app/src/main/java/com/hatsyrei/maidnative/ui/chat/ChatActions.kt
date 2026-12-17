@@ -34,6 +34,11 @@ class ChatActions(
     val compact: () -> Unit,
     /** Adds a compaction card the user wrote at the end of the active thread. */
     val writeCompaction: (String) -> Unit,
+    /** Sets a chat's context size in tokens; null clears it. */
+    val setContextSize: (rootId: String, size: Int?) -> Unit,
+    val dismissError: () -> Unit,
+    /** Hides a chat's context warning until it reaches a level above the one given. */
+    val dismissContextWarning: (rootId: String, level: Int) -> Unit,
     val deleteMessage: (String) -> Unit,
     val edit: (String, String, List<Attachment>, ToolCalls?, prefill: String) -> Unit,
     val revise: (String, String, List<Attachment>, prefill: String) -> Unit,

@@ -58,6 +58,7 @@ import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Prefill
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Compaction
+import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.LinkedFileStore
@@ -307,16 +308,24 @@ fun ChatScreen(
             // Keyed on the tree, so a streamed token (which replaces the state
             // object but not `mappings`) cannot re-run the scan, and the chat
             // the user never inspects is never scanned at all.
-            val (stats, files) = remember(state.mappings, current.id) {
+            val (stats, files, followable) = remember(state.mappings, current.id) {
                 val thread = MessageTree.getConversation(state.mappings, current.id)
-                ChatStats.of(thread) to LinkedFileStore.inThread(thread)
+                Triple(ChatStats.of(thread), LinkedFileStore.inThread(thread), Compaction.canFollow(thread))
             }
             ChatPropertiesDialog(
                 title = current.title,
                 stats = stats,
+                contextSize = ContextLimit.of(state.mappings[current.id]),
                 files = files,
                 onOpenFile = { viewingFile = it },
                 onUnlinkFile = { actions.unlinkFile(current.id, it) },
+                onSetContextSize = { actions.setContextSize(current.id, it) },
+                // Only the open chat: the card streams into the thread on screen.
+                canCompact = current.id == state.root && followable && !state.busy && state.ready,
+                onCompact = {
+                    actions.compact()
+                    dismiss()
+                },
                 onDismiss = dismiss,
             )
         }
@@ -349,6 +358,21 @@ private fun ChatScaffold(
     // transition doesn't invalidate the scaffold.
     val composerFocus = remember { ComposerFocus() }
     val focusManager = LocalFocusManager.current
+
+    // The open chat as a whole: keyed on the tree, which a streamed token leaves alone.
+    val openRoot = state.root
+    val thread = remember(state.mappings, openRoot) {
+        openRoot?.let { MessageTree.getConversation(state.mappings, it) }.orEmpty()
+    }
+    val stats = remember(thread) { ChatStats.of(thread) }
+    val canCompact = !state.busy && Compaction.canFollow(thread)
+    val limit = ContextLimit.of(thread.firstOrNull())
+    val level = ContextLimit.level(stats.conversationTokens, limit)
+    val dismissed = openRoot?.let { state.dismissedWarnings[it] } ?: 0
+    // Falling below a dismissed level (a compaction, a deletion) re-arms it.
+    LaunchedEffect(openRoot, level < dismissed) {
+        if (openRoot != null && level < dismissed) actions.dismissContextWarning(openRoot, level)
+    }
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -546,14 +570,28 @@ private fun ChatScaffold(
                 )
             }
             state.error?.let { err ->
-                Text(
-                    text = err,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                Notice(text = err, color = MaterialTheme.colorScheme.error, onDismiss = actions.dismissError)
+            }
+            val used = stats.conversationTokens
+            if (openRoot != null && limit != null && used != null && level > dismissed) {
+                val qualifier = when (stats.sizeAccuracy) {
+                    ChatStats.SizeAccuracy.AT_LEAST -> "\u2265 "
+                    ChatStats.SizeAccuracy.AT_MOST -> "\u2264 "
+                    ChatStats.SizeAccuracy.EXACT -> ""
+                }
+                Notice(
+                    text = stringResource(
+                        if (used >= limit) R.string.context_warning_full else R.string.context_warning_near,
+                        qualifier + used.formatted(),
+                        limit.formatted(),
+                    ),
+                    color = WarningColor,
+                    onDismiss = { actions.dismissContextWarning(openRoot, level) },
+                    action = stringResource(R.string.chat_compact),
+                    actionEnabled = canCompact && state.ready,
+                    onAction = actions.compact,
                 )
             }
-            val tail = remember(state.mappings, state.root) { state.conversation.lastOrNull() }
             Composer(
                 enabled = state.ready,
                 busy = state.busy,
@@ -571,9 +609,7 @@ private fun ChatScaffold(
                 onStop = actions.stop,
                 prefill = state.pendingPrefill,
                 onPrefill = actions.setPrefill,
-                // A card needs something before it, and one straight after another stands in for nothing new.
-                canCompact = !state.busy && tail != null && !Compaction.isCompaction(tail),
-                onCompact = actions.compact,
+                canWriteCompaction = !state.busy && Compaction.canFollow(thread),
                 onWriteCompaction = { onDialog(ChatDialog.WriteCompaction) },
             )
         }

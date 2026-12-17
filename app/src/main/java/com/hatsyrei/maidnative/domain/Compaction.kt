@@ -21,6 +21,12 @@ object Compaction {
 
     fun mark(metadata: Map<String, Any?>): Map<String, Any?> = metadata + (KEY to true)
 
+    /** A card may end [thread] (root first): it has a message to follow, and not another card. */
+    fun canFollow(thread: List<MessageNode>): Boolean {
+        val tail = thread.drop(1).lastOrNull() ?: return false
+        return !isCompaction(tail)
+    }
+
     /**
      * What the model is sent of [thread] (root first): the root, then the
      * latest compaction card and everything after it. A blank card stands in
