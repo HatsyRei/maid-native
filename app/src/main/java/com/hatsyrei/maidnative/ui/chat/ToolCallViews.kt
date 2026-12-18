@@ -61,6 +61,7 @@ import com.hatsyrei.maidnative.domain.tools.ToolText
 import com.hatsyrei.maidnative.ui.common.AppDialog
 import com.hatsyrei.maidnative.ui.icons.CloseIcon
 import com.hatsyrei.maidnative.ui.icons.DescriptionIcon
+import com.hatsyrei.maidnative.ui.icons.LinkOffIcon
 import org.json.JSONObject
 
 /** Calls the model made together, each collapsed to its name; one waiting for approval opens with its choices. */
@@ -222,20 +223,27 @@ private fun ToolDetail(label: String, text: String) {
     )
 }
 
-/** Files linked on a message, in the tool rows' style: tap to view, × to unlink. */
+/**
+ * Files linked on a message, in the tool rows' style: tap to view, × to unlink.
+ * A file outside [granted] can no longer be reached, so tapping it picks a
+ * replacement instead; null [granted] is not known yet and marks none.
+ */
 @Composable
 internal fun LinkedFileRows(
     files: List<LinkedFile>,
+    granted: Set<String>?,
     onOpen: (LinkedFile) -> Unit,
     onUnlink: (LinkedFile) -> Unit,
+    onRelink: (LinkedFile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (file in files) {
+            val broken = granted != null && file.uri !in granted
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                onClick = { onOpen(file) },
+                onClick = { if (broken) onRelink(file) else onOpen(file) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -244,9 +252,9 @@ internal fun LinkedFileRows(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        DescriptionIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        if (broken) LinkOffIcon else DescriptionIcon,
+                        contentDescription = if (broken) stringResource(R.string.file_relink_hint) else null,
+                        tint = if (broken) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(

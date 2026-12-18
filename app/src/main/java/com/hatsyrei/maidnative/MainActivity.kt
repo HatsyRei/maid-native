@@ -56,6 +56,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // A grant can be revoked while the app is away, e.g. by deleting the file in a file manager.
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshGrants()
+    }
+
     /**
      * The markdown parse cache retains up to ~5 MB of AST and was otherwise only
      * dropped on a conversation switch, so a backgrounded app held it for no
@@ -96,6 +102,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             removePendingFile = viewModel::removePendingFile,
             setPrefill = viewModel::setPrefill,
             unlinkFile = viewModel::unlinkFile,
+            relinkFile = viewModel::relinkFile,
             readFile = viewModel::readFile,
             newChat = viewModel::newChat,
             openSettings = { screen = Screen.Settings },

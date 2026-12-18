@@ -86,7 +86,9 @@ fun ChatScreen(
     var dialog by remember { mutableStateOf<ChatDialog?>(null) }
     var exportRoot by remember { mutableStateOf<String?>(null) }
     var viewing by remember { mutableStateOf<Attachment?>(null) }
-    var viewingFile by remember { mutableStateOf<LinkedFile?>(null) }
+    // With the chat it was opened from, so relinking it from the viewer knows where.
+    var viewingFile by remember { mutableStateOf<Pair<String, LinkedFile>?>(null) }
+    var relinking by remember { mutableStateOf<Pair<String, LinkedFile>?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -96,6 +98,15 @@ fun ChatScreen(
         val root = exportRoot
         if (uri != null && root != null) actions.exportConversation(root, uri)
         exportRoot = null
+    }
+    val relinkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = relinking
+        if (uri != null && target != null) actions.relinkFile(target.first, target.second, uri)
+        relinking = null
+    }
+    val relink: (String, LinkedFile) -> Unit = { root, file ->
+        relinking = root to file
+        relinkLauncher.launch(arrayOf("*/*"))
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
@@ -183,7 +194,8 @@ fun ChatScreen(
                     actions = actions,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onOpenAttachment = { viewing = it },
-                    onOpenFile = { viewingFile = it },
+                    onOpenFile = { root, file -> viewingFile = root to file },
+                    onRelinkFile = relink,
                     onDialog = { dialog = it },
                 )
             }
@@ -317,8 +329,10 @@ fun ChatScreen(
                 stats = stats,
                 contextSize = ContextLimit.of(state.mappings[current.id]),
                 files = files,
-                onOpenFile = { viewingFile = it },
+                grantedFiles = state.grantedFiles,
+                onOpenFile = { viewingFile = current.id to it },
                 onUnlinkFile = { actions.unlinkFile(current.id, it) },
+                onRelinkFile = { relink(current.id, it) },
                 onSetContextSize = { actions.setContextSize(current.id, it) },
                 // Only the open chat: the card streams into the thread on screen.
                 canCompact = current.id == state.root && followable && !state.busy && state.ready,
@@ -331,10 +345,14 @@ fun ChatScreen(
         }
     }
     // After the dialogs, so a file opened from Properties shows above it.
-    viewingFile?.let { file ->
+    viewingFile?.let { (root, file) ->
         LinkedFileViewer(
             file = file,
             load = { actions.readFile(file) },
+            onRelink = {
+                viewingFile = null
+                relink(root, file)
+            },
             onDismiss = { viewingFile = null },
         )
     }
@@ -349,7 +367,8 @@ private fun ChatScaffold(
     actions: ChatActions,
     onOpenDrawer: () -> Unit,
     onOpenAttachment: (Attachment) -> Unit,
-    onOpenFile: (LinkedFile) -> Unit,
+    onOpenFile: (rootId: String, LinkedFile) -> Unit,
+    onRelinkFile: (rootId: String, LinkedFile) -> Unit,
     onDialog: (ChatDialog) -> Unit,
 ) {
     // A dismissed keyboard leaves the pill focused (blinking cursor); the next
@@ -553,8 +572,10 @@ private fun ChatScaffold(
                                 )
                             },
                             onOpenAttachment = onOpenAttachment,
-                            onOpenFile = onOpenFile,
+                            onOpenFile = { onOpenFile(node.root, it) },
                             onUnlinkFile = { actions.unlinkFile(node.root, it) },
+                            onRelinkFile = { onRelinkFile(node.root, it) },
+                            grantedFiles = state.grantedFiles,
                             onApproveTools = actions.approveTools,
                             onPrevBranch = { node.parent?.let(actions.prevBranch) },
                             onNextBranch = { node.parent?.let(actions.nextBranch) },

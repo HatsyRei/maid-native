@@ -22,11 +22,14 @@ class LinkedDocuments(private val resolver: ContentResolver) : Documents {
 
     /**
      * Keeps access to a picked text document; write access when its provider
-     * allows it. A file the user just [created] is text by intent, whatever its extension.
+     * allows it. A file the user just [created] is text by intent, whatever its extension,
+     * as is one named [known], the name of the file it stands in for.
      */
-    fun link(uri: Uri, created: Boolean): LinkedFile {
+    fun link(uri: Uri, created: Boolean, known: String? = null): LinkedFile {
         val name = displayName(uri) ?: uri.lastPathSegment ?: "file"
-        require(created || TextFiles.isText(name, resolver.getType(uri))) { "\"$name\" is not a supported text file" }
+        require(created || name == known || TextFiles.isText(name, resolver.getType(uri))) {
+            "\"$name\" is not a supported text file"
+        }
         try {
             resolver.takePersistableUriPermission(uri, READ or WRITE)
         } catch (e: SecurityException) {
@@ -34,6 +37,9 @@ class LinkedDocuments(private val resolver: ContentResolver) : Documents {
         }
         return LinkedFile(uri.toString(), name)
     }
+
+    /** The URIs this app can still reach; a linked file outside them needs linking again. */
+    fun grantedUris(): Set<String> = resolver.persistedUriPermissions.mapTo(HashSet()) { it.uri.toString() }
 
     /** Gives back the grants of files no chat links any more. */
     fun releaseExcept(kept: Set<String>) {

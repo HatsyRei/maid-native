@@ -47,8 +47,10 @@ internal fun ChatPropertiesDialog(
     stats: ChatStats,
     contextSize: Int?,
     files: List<LinkedFile>,
+    grantedFiles: Set<String>?,
     onOpenFile: (LinkedFile) -> Unit,
     onUnlinkFile: (LinkedFile) -> Unit,
+    onRelinkFile: (LinkedFile) -> Unit,
     onSetContextSize: (Int?) -> Unit,
     canCompact: Boolean,
     onCompact: () -> Unit,
@@ -99,7 +101,13 @@ internal fun ChatPropertiesDialog(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
                     )
-                    LinkedFileRows(files = files, onOpen = onOpenFile, onUnlink = onUnlinkFile)
+                    LinkedFileRows(
+                        files = files,
+                        granted = grantedFiles,
+                        onOpen = onOpenFile,
+                        onUnlink = onUnlinkFile,
+                        onRelink = onRelinkFile,
+                    )
                 }
             }
         },

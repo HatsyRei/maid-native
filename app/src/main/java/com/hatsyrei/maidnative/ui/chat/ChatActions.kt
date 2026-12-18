@@ -26,6 +26,8 @@ class ChatActions(
     /** Stages what the next reply starts with; empty clears it. */
     val setPrefill: (String) -> Unit,
     val unlinkFile: (rootId: String, file: LinkedFile) -> Unit,
+    /** Points chat [rootId]'s links to a file at the document picked to replace it. */
+    val relinkFile: (rootId: String, file: LinkedFile, uri: Uri) -> Unit,
     val readFile: suspend (LinkedFile) -> String?,
     val newChat: () -> Unit,
     val openSettings: () -> Unit,

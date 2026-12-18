@@ -218,6 +218,8 @@ internal fun MessageItem(
     onOpenAttachment: (Attachment) -> Unit,
     onOpenFile: (LinkedFile) -> Unit,
     onUnlinkFile: (LinkedFile) -> Unit,
+    onRelinkFile: (LinkedFile) -> Unit,
+    grantedFiles: Set<String>?,
     onApproveTools: (ids: List<String>, allow: Boolean, always: Boolean) -> Unit,
     streamingState: StreamingMarkdownState? = null,
     streaming: State<StreamingText?>? = null,
@@ -328,8 +330,10 @@ internal fun MessageItem(
         if (files.isNotEmpty()) {
             LinkedFileRows(
                 files = files,
+                granted = grantedFiles,
                 onOpen = onOpenFile,
                 onUnlink = onUnlinkFile,
+                onRelink = onRelinkFile,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }

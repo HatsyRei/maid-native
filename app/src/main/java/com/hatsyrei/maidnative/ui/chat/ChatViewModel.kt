@@ -91,6 +91,8 @@ data class ChatUiState(
     val pendingAttachments: List<Attachment> = emptyList(),
     /** Linked on the next message; the grant is already held. */
     val pendingFiles: List<LinkedFile> = emptyList(),
+    /** URIs of linked files the app still holds a grant for; null until first read. */
+    val grantedFiles: Set<String>? = null,
     /** What the next reply is made to start with; empty for none. */
     val pendingPrefill: String = "",
     val settings: SettingsRepository.Settings = SettingsRepository.Settings(),
@@ -813,6 +815,48 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { s ->
                 if (s.pendingFiles.any { it.uri == file.uri }) s else s.copy(pendingFiles = s.pendingFiles + file, error = null)
             }
+            refreshGrants()
+        }
+    }
+
+    /**
+     * Point every link to [old] in chat [rootId] at the document at [uri]
+     * instead: for a file whose grant was lost (an imported chat, a deleted
+     * chat that held the last link) or that moved.
+     */
+    fun relinkFile(rootId: String, old: LinkedFile, uri: Uri) {
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching { documents.link(uri, created = false, known = old.name) }
+            }.getOrElse { failure ->
+                _state.update { it.copy(error = text(R.string.error_link_failed, failure.message)) }
+                return@launch
+            }
+            val current = _state.value.mappings
+            var next = current
+            for (node in current.values) {
+                if (node.root != rootId) continue
+                val files = node.linkedFiles()
+                if (files.none { it.uri == old.uri }) continue
+                val swapped = files.map { if (it.uri == old.uri) file else it }.distinctBy { it.uri }
+                next = MessageTree.updateContent(next, node.id, { it }, metadata = { m ->
+                    LinkedFileStore.writeInto(swapped, m)
+                })
+            }
+            if (next !== current) {
+                _state.update { it.copy(mappings = next, error = null) }
+                persist()
+            }
+            releaseUnlinked()
+        }
+    }
+
+    /** Re-reads which linked files are reachable; grants can be revoked while the app is away. */
+    fun refreshGrants() {
+        viewModelScope.launch {
+            val granted = withContext(Dispatchers.IO) { runCatching { documents.grantedUris() }.getOrNull() }
+                ?: return@launch
+            _state.update { if (it.grantedFiles == granted) it else it.copy(grantedFiles = granted) }
         }
     }
 
@@ -857,7 +901,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val kept = s.mappings.values.flatMapTo(HashSet()) { node -> node.linkedFiles().map { it.uri } }
         s.pendingFiles.mapTo(kept) { it.uri }
-        viewModelScope.launch(Dispatchers.IO) { runCatching { documents.releaseExcept(kept) } }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { documents.releaseExcept(kept) } }
+            refreshGrants()
+        }
     }
 
     /** Copy a stored attachment out to a user-picked [uri]. */

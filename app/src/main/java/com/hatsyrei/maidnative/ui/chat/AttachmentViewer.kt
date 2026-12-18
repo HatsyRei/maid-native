@@ -62,6 +62,7 @@ import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.ui.icons.AudiotrackIcon
 import com.hatsyrei.maidnative.ui.icons.CloseIcon
+import com.hatsyrei.maidnative.ui.icons.LinkIcon
 import com.hatsyrei.maidnative.ui.icons.PauseIcon
 import com.hatsyrei.maidnative.ui.icons.SaveAltIcon
 import kotlinx.coroutines.Dispatchers
@@ -122,9 +123,20 @@ internal fun AttachmentViewer(
 internal fun LinkedFileViewer(
     file: LinkedFile,
     load: suspend () -> String?,
+    onRelink: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ViewerDialog(name = file.name, dark = false, onDismiss = onDismiss) {
+    ViewerDialog(
+        name = file.name,
+        dark = false,
+        onDismiss = onDismiss,
+        actions = {
+            // Also for a file that kept its grant but moved or was deleted out from under it.
+            IconButton(onClick = onRelink) {
+                Icon(LinkIcon, contentDescription = stringResource(R.string.file_relink, file.name))
+            }
+        },
+    ) {
         TextPane(file.uri, load)
     }
 }

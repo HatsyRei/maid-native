@@ -51,6 +51,8 @@
     <string name="toolcall_arguments">Arguments</string>
     <string name="toolcall_result">Result</string>
     <string name="toolcall_unlink">Unlink %1$s</string>
+    <string name="file_relink">Relink %1$s</string>
+    <string name="file_relink_hint">Missing file, tap to relink</string>
     <string name="toolcall_calls_header">Tool calls · %1$d</string>
     <string name="toolcall_hide_calls">Hide tool calls</string>
     <string name="toolcall_show_calls">Show tool calls</string>

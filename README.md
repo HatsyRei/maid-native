@@ -94,7 +94,9 @@ Click any screenshot to view it full size.</sub>
   targeted edits in place for the rest of the thread — handy for document work
   or a running notes file. Uses the system file picker, so the app needs no
   storage permission and only ever sees the files you pick. Linked files show
-  on their message and in **Properties**; tap one to view it, or unlink it.
+  on their message and in **Properties**; tap one to view it, or unlink it. A
+  file the app can no longer reach (say, in an imported chat) shows a broken-link
+  icon; tap it to pick the file again.
 - **MCP servers** — the **MCP** chip beside Tools adds remote [Model Context
   Protocol](https://modelcontextprotocol.io) servers, alongside the built-in
   tools:

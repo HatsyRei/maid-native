@@ -47,6 +47,8 @@
     <string name="toolcall_arguments">参数</string>
     <string name="toolcall_result">结果</string>
     <string name="toolcall_unlink">取消关联 %1$s</string>
+    <string name="file_relink">重新关联 %1$s</string>
+    <string name="file_relink_hint">文件已失效，点按重新关联</string>
     <string name="toolcall_calls_header">工具调用 · %1$d</string>
     <string name="toolcall_hide_calls">收起工具调用</string>
     <string name="toolcall_show_calls">展开工具调用</string>
