@@ -23,35 +23,17 @@ class NameplateStore(private val context: Context) {
     /** Returns false if the image could not be decoded. */
     fun import(uri: Uri): Boolean {
         val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        // decodeStream returns null in bounds mode, so the stream itself is the
-        // only thing worth null-checking here.
-        val header = resolver.openInputStream(uri) ?: return false
-        header.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val bounds = resolver.imageBounds(uri) ?: return false
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
 
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight)
-        }
-        val source = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val source = resolver.decodeSampled(uri, sampleSize(bounds.outWidth, bounds.outHeight))
             ?: return false
 
         val banner = crop(source)
-
-        val temp = File(context.filesDir, "$FILE_NAME.tmp")
-        val written = runCatching {
-            temp.outputStream().use { banner.compress(format(), QUALITY, it) }
-        }.getOrDefault(false)
+        val written = banner.writeAtomically(file, format(), QUALITY)
         if (banner !== source) banner.recycle()
         source.recycle()
-
-        if (!written) {
-            temp.delete()
-            return false
-        }
-        val target = file
-        target.delete()
-        return temp.renameTo(target)
+        return written
     }
 
     fun decode(): Bitmap? = file.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }

@@ -28,40 +28,22 @@ class AvatarStore(private val context: Context) {
     /** Returns false if the image could not be decoded. */
     fun import(role: Role, uri: Uri): Boolean {
         val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        // decodeStream returns null in bounds mode, so the stream itself is the
-        // only thing worth null-checking here.
-        val header = resolver.openInputStream(uri) ?: return false
-        header.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val bounds = resolver.imageBounds(uri) ?: return false
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
 
         // BitmapFactory ignores the EXIF orientation flag, so a portrait phone
         // photo would be cropped — and shown — sideways.
         val rotation = resolver.exifRotation(uri)
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize(min(bounds.outWidth, bounds.outHeight))
-        }
-        val source = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val source = resolver.decodeSampled(uri, sampleSize(min(bounds.outWidth, bounds.outHeight)))
             ?: return false
 
         val oriented = source.rotated(rotation)
         val square = crop(oriented)
-
-        val temp = File(context.filesDir, "${role.fileName}.tmp")
-        val written = runCatching {
-            temp.outputStream().use { square.compress(format(), QUALITY, it) }
-        }.getOrDefault(false)
+        val written = square.writeAtomically(file(role), format(), QUALITY)
         if (square !== oriented) square.recycle()
         if (oriented !== source) oriented.recycle()
         source.recycle()
-
-        if (!written) {
-            temp.delete()
-            return false
-        }
-        val target = file(role)
-        target.delete()
-        return temp.renameTo(target)
+        return written
     }
 
     fun delete(role: Role) {

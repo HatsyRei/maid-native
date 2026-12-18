@@ -118,11 +118,7 @@ class AttachmentStore(private val context: Context) {
 
     private fun importImage(uri: Uri, source: Source): ImportResult {
         val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        // decodeStream returns null in bounds mode, so the stream itself is the
-        // only thing worth null-checking here.
-        val header = resolver.openInputStream(uri) ?: return ImportResult.Failure(unreadable(source.name))
-        header.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val bounds = resolver.imageBounds(uri) ?: return ImportResult.Failure(unreadable(source.name))
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             return ImportResult.Failure("\"${source.name}\" is not a readable image.")
         }
@@ -142,8 +138,7 @@ class AttachmentStore(private val context: Context) {
             return copyVerbatim(uri, source, MAX_PASSTHROUGH_BYTES)
         }
 
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(pixels) }
-        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val decoded = resolver.decodeSampled(uri, sampleSize(pixels))
             ?: return ImportResult.Failure(unreadable(source.name))
         val capped = scaleToCap(decoded)
         val oriented = capped.rotated(rotation)
