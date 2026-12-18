@@ -17,7 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.domain.Reasoning
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
@@ -194,6 +197,8 @@ fun ProvideChatMarkdownStyle(content: @Composable () -> Unit) {
         bullet = base,
         list = base,
         quote = base,
+        // The default is a full bold bodyLarge span, which enlarges links inside bodyMedium text.
+        textLink = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
     )
     // Wider gap between blocks so a blank line (paragraph break) reads with clear
     // separation, closer to the RN markdown display.
