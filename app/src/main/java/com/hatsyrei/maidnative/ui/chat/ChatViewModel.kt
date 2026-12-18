@@ -20,9 +20,9 @@ import com.hatsyrei.maidnative.data.remote.NoLocalAddressException
 import com.hatsyrei.maidnative.data.remote.OpenAiClient
 import com.hatsyrei.maidnative.data.store.AttachmentStore
 import com.hatsyrei.maidnative.data.store.AvatarStore
+import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
-import com.hatsyrei.maidnative.data.store.MessageStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatTitles
@@ -51,9 +51,7 @@ import com.hatsyrei.maidnative.domain.tools.Tools
 import com.hatsyrei.maidnative.domain.tools.WebSearch
 import com.hatsyrei.maidnative.domain.tools.linkedFiles
 import com.hatsyrei.maidnative.domain.tree.Mappings
-import com.hatsyrei.maidnative.domain.tree.MessageNode
 import com.hatsyrei.maidnative.domain.tree.MessageTree
-import com.hatsyrei.maidnative.domain.tree.validateMappings
 import com.hatsyrei.maidnative.ui.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -150,10 +148,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val client = OpenAiClient()
     private val mcp = McpClient()
     private val repo = MessageRepository(MaidDatabase.get(app).messageDao())
-    private val fileStore = ConversationFileStore(app.contentResolver)
     private val nameplateStore = NameplateStore(app)
     private val avatarStore = AvatarStore(app)
+    private val fileStore = ConversationFileStore(app.contentResolver)
     private val attachmentStore = AttachmentStore(app)
+    private val transfer = ChatTransfer(fileStore, attachmentStore)
     private val documents = LinkedDocuments(app.contentResolver)
     private val legacyFile = File(app.filesDir, "messages.json")
 
@@ -643,16 +642,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Delete an entire conversation (root + descendants). */
     fun deleteChat(rootId: String) = deleteSubtree(rootId)
 
-    /**
-     * Suggested export filename for a conversation: its title + `.json`, matching
-     * the RN app (`${title || "New Chat"}.json`). Only path separators are
-     * stripped so titles like "Steampunk D&D" survive intact.
-     */
-    fun exportFileName(rootId: String): String {
-        val title = _state.value.mappings[rootId]?.metadata?.get("title") as? String
-        val safe = (title?.trim().orEmpty().ifEmpty { ConversationDefaults.CHAT_TITLE }).replace('/', '_')
-        return "$safe.json"
-    }
+    /** Suggested export filename for a conversation: its title + `.json`. */
+    fun exportFileName(rootId: String): String = transfer.fileName(_state.value.mappings[rootId])
 
     /** Write a single conversation (root + descendants) to [uri] as JSON. */
     fun exportConversation(rootId: String, uri: Uri) {
@@ -660,63 +651,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val nodes = _state.value.mappings.values.filter { it.root == rootId }
                 if (nodes.isEmpty()) error(text(R.string.error_conversation_empty))
-                val media = _state.value.settings.exportMedia
-                fileStore.write(
-                    uri,
-                    MessageStore.encodeExport(nodes) { attachmentStore.exportRecord(it, media) },
-                )
+                transfer.export(nodes, uri, _state.value.settings.exportMedia)
             }.onFailure { failure ->
                 _state.update { it.copy(error = text(R.string.error_export_failed, failure.message)) }
             }
         }
     }
 
-    /**
-     * Back up every conversation into the user-picked directory [treeUri], one
-     * `<title>.json` file per root (mirrors the RN "backup all chats" action).
-     */
+    /** Back up every conversation into the user-picked directory [treeUri] (the RN "backup all chats"). */
     fun backupAllChats(treeUri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val snapshot = _state.value.mappings
-                val media = _state.value.settings.exportMedia
-                val byRoot = snapshot.values.groupBy { it.root }
-                val files = MessageTree.getRoots(snapshot).asSequence().map { root ->
-                    val nodes = byRoot[root.id].orEmpty()
-                    exportFileName(root.id) to
-                        MessageStore.encodeExport(nodes) { attachmentStore.exportRecord(it, media) }
-                }
-                fileStore.backup(treeUri, files)
+                transfer.backup(_state.value.mappings, treeUri, _state.value.settings.exportMedia)
             }.onFailure { failure ->
                 _state.update { it.copy(error = text(R.string.error_backup_failed, failure.message)) }
             }
         }
     }
 
-    /**
-     * Import one or more conversation files, mirroring the RN `loadMappings`:
-     * each file is parsed, validated, then merged into the store **by original
-     * id** (so re-importing the same export is idempotent rather than creating
-     * duplicates). The active conversation is left unchanged.
-     */
+    /** Import conversation files, merged by original id. The active conversation is left unchanged. */
     fun importConversations(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val before = _state.value.mappings
-            val merged = withContext(Dispatchers.IO) {
-                val next = LinkedHashMap(before)
-                for (uri in uris) {
-                    val _ = runCatching {
-                        val text = fileStore.read(uri)
-                        val parsed = LinkedHashMap<String, MessageNode>()
-                        for (node in MessageStore.decodeExport(text, attachmentStore::importRecord)) {
-                            parsed[node.id] = node
-                        }
-                        next.putAll(validateMappings(parsed))
-                    }
-                }
-                next
-            }
+            val merged = withContext(Dispatchers.IO) { transfer.import(before, uris) }
             if (merged != before) {
                 _state.update { it.copy(mappings = merged) }
                 persist()
