@@ -43,7 +43,6 @@ import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.McpToolInfo
 import com.hatsyrei.maidnative.domain.tools.RunJavaScript
 import com.hatsyrei.maidnative.domain.tools.SearchEngine
-import com.hatsyrei.maidnative.domain.tools.Tool
 import com.hatsyrei.maidnative.domain.tools.ToolCallStore
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
 import com.hatsyrei.maidnative.domain.tools.ToolPolicy
@@ -58,28 +57,21 @@ import com.hatsyrei.maidnative.domain.tree.validateMappings
 import com.hatsyrei.maidnative.ui.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.UUID
 
@@ -225,8 +217,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private val stream = StreamController(viewModelScope, client)
 
-    // At most one title request, so a new reply never queues behind one on a single-slot server.
-    private var titleJob: Job? = null
+    private val titler = ChatTitler(viewModelScope, client, { _state.value.mappings }, ::applyTitle)
 
     // Completed when the reply in flight ends: true if it finished, false on an error or Stop.
     private var replyDone: CompletableDeferred<Boolean>? = null
@@ -1075,7 +1066,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun nextBranch(parentId: String) = mutateTree { MessageTree.nextChild(it, parentId) }
 
     private fun startStream(rootId: String, responseId: String) {
-        titleJob?.cancel()
+        titler.cancel()
         val s = _state.value.settings
         _state.update { it.copy(busy = true, error = null, streamingId = responseId) }
         _streaming.value = StreamingText(responseId)
@@ -1114,7 +1105,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }
         // Ahead of the reply, so a single-slot server reads the shared thread once, for both.
-        val titleSent = if (compacting) null else requestTitle(rootId, responseId, config, tools, conversation, done)
+        val titleSent = if (compacting || !s.autoTitle) null else titler.request(rootId, responseId, config, tools, conversation, done)
         var failed = false
         stream.start(
             config = config,
@@ -1159,51 +1150,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Asks the model to name chat [rootId] if it is still untitled, alongside
-     * reply [responseId]: first from the thread the reply answers, so the title
-     * usually lands before the reply does, then, if that fails, once more with
-     * the finished reply in the thread. Best effort: a failure leaves the
-     * default title, and the next message tries again.
-     *
-     * [tools] are the reply's own, so both requests start exactly as it does.
-     *
-     * Returns what completes once the server has taken the first request (or
-     * it failed), for the reply to wait on; null when no title is wanted.
-     */
-    private fun requestTitle(
-        rootId: String,
-        responseId: String,
-        config: OpenAiClient.Config,
-        tools: List<Tool>,
-        conversation: List<MessageNode>,
-        done: CompletableDeferred<Boolean>,
-    ): Deferred<Unit>? {
-        if (!_state.value.settings.autoTitle) return null
-        if (!ChatTitles.untitled(_state.value.mappings[rootId])) return null
-        // Thinking is turned off, as it would only delay a few words.
-        val titleConfig = config.copy(reasoning = false)
-        val sent = CompletableDeferred<Unit>()
-        titleJob = viewModelScope.launch {
-            val asked = ChatTitles.request(conversation.takeWhile { it.id != responseId })
-            var title = try {
-                generateTitle(titleConfig, asked, tools) { sent.complete(Unit) }
-            } finally {
-                sent.complete(Unit)
-            }
-            if (title == null) {
-                if (!done.await() || !ChatTitles.untitled(_state.value.mappings[rootId])) return@launch
-                title = generateTitle(
-                    titleConfig,
-                    ChatTitles.request(Compaction.context(MessageTree.getConversation(_state.value.mappings, rootId))),
-                    tools,
-                )
-            }
-            if (title != null) applyTitle(rootId, title)
-        }
-        return sent
-    }
-
-    /**
      * Written past the busy guard, since it usually lands mid-reply; the reply
      * only ever commits its own node, so the root's metadata is safe to change.
      */
@@ -1214,42 +1160,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val next = MessageTree.updateContent(current, rootId, { it }, { m -> m + ("title" to title) })
         _state.update { it.copy(mappings = next) }
         persist()
-    }
-
-    private suspend fun generateTitle(
-        config: OpenAiClient.Config,
-        request: List<MessageNode>,
-        tools: List<Tool>,
-        onOpen: () -> Unit = {},
-    ): String? = withContext(Dispatchers.IO) {
-        withTimeoutOrNull(TITLE_TIMEOUT_MS) { readTitle(config, request, tools, onOpen) }
-    }
-
-    private suspend fun readTitle(
-        config: OpenAiClient.Config,
-        request: List<MessageNode>,
-        tools: List<Tool>,
-        onOpen: () -> Unit,
-    ): String? {
-        val reply = StringBuilder()
-        var failed = false
-        // Tool calls are ignored: offering the tools only keeps the prompt identical.
-        client.streamChat(config, request, tools, onAccepted = onOpen)
-            .buffer(Channel.UNLIMITED)
-            .catch { failed = true }
-            .takeWhile { event ->
-                if (event is OpenAiClient.StreamEvent.Text) {
-                    when (val chunk = event.chunk) {
-                        is Reasoning.Chunk.Reply -> reply.append(chunk.text)
-                        is Reasoning.Chunk.Thought -> Unit
-                        Reasoning.Chunk.Reclassify -> reply.setLength(0)
-                    }
-                }
-                reply.length <= ChatTitles.MAX_REPLY
-            }
-            .collect()
-        if (failed || reply.length > ChatTitles.MAX_REPLY) return null
-        return ChatTitles.clean(reply.toString())
     }
 
     /**
@@ -1350,8 +1260,5 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val PREVIEW_BYTES = 256 * 1024
-
-        /** Generous, since a local server may have to read the whole chat again. */
-        const val TITLE_TIMEOUT_MS = 120_000L
     }
 }
