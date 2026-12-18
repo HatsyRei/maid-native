@@ -32,7 +32,7 @@ class ConversationFileStore(private val resolver: ContentResolver) {
 
     /** Remove a document the picker created for a write that then failed. */
     fun discard(uri: Uri) {
-        runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+        val _ = runCatching { DocumentsContract.deleteDocument(resolver, uri) }
     }
 
     /**

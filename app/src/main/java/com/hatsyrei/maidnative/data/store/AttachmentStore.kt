@@ -242,7 +242,7 @@ class AttachmentStore(private val context: Context) {
     private fun describe(uri: Uri, kind: Attachment.Kind): Source {
         var name: String? = null
         var size = -1L
-        runCatching {
+        val _ = runCatching {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)

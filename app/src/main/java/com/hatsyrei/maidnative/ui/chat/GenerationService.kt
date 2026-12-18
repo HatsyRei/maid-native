@@ -93,7 +93,7 @@ class GenerationService : Service() {
             if (instance != null) return
             // Only allowed while the app is in the foreground, which it is when
             // the user sends; should it fail, the reply still streams as before.
-            runCatching {
+            val _ = runCatching {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, GenerationService::class.java),

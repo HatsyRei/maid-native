@@ -3,6 +3,7 @@ package com.hatsyrei.maidnative.data.db
 import com.hatsyrei.maidnative.data.store.MessageStore
 import com.hatsyrei.maidnative.domain.tree.Mappings
 import com.hatsyrei.maidnative.domain.tree.MessageNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -64,15 +65,19 @@ class MessageRepository(private val dao: MessageDao) {
 
     /** Seed Room from the interim JSON snapshot, then retire the file. */
     private suspend fun migrateLegacy(legacyFile: File) {
-        runCatching {
+        try {
             val text = legacyFile.readText()
             if (text.isBlank()) return
             val nodes = MessageStore.decodeNodes(org.json.JSONArray(text))
             if (nodes.isNotEmpty()) {
                 dao.upsert(nodes.map { MessageEntity.from(it) })
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Best-effort: an unreadable snapshot is dropped below.
         }
         // Best-effort cleanup: remove the legacy file so migration runs once.
-        runCatching { legacyFile.delete() }
+        val _ = runCatching { legacyFile.delete() }
     }
 }

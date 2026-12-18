@@ -56,6 +56,7 @@ import com.hatsyrei.maidnative.domain.tree.MessageNode
 import com.hatsyrei.maidnative.domain.tree.MessageTree
 import com.hatsyrei.maidnative.domain.tree.validateMappings
 import com.hatsyrei.maidnative.ui.theme.ThemeSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +304,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             saveRequests.consumeAsFlow().collect { snapshot ->
-                runCatching { repo.save(snapshot) }
+                try {
+                    repo.save(snapshot)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Best-effort: the next snapshot retries the full state.
+                }
             }
         }
         viewModelScope.launch {
@@ -716,7 +723,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val merged = withContext(Dispatchers.IO) {
                 val next = LinkedHashMap(before)
                 for (uri in uris) {
-                    runCatching {
+                    val _ = runCatching {
                         val text = fileStore.read(uri)
                         val parsed = LinkedHashMap<String, MessageNode>()
                         for (node in MessageStore.decodeExport(text, attachmentStore::importRecord)) {

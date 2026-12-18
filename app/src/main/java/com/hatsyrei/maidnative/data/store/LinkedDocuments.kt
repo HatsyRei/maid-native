@@ -45,7 +45,7 @@ class LinkedDocuments(private val resolver: ContentResolver) : Documents {
     fun releaseExcept(kept: Set<String>) {
         for (grant in resolver.persistedUriPermissions) {
             if (grant.uri.toString() in kept) continue
-            runCatching { resolver.releasePersistableUriPermission(grant.uri, flags(grant)) }
+            val _ = runCatching { resolver.releasePersistableUriPermission(grant.uri, flags(grant)) }
         }
     }
 
