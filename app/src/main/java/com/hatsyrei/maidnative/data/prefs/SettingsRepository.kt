@@ -88,6 +88,8 @@ class SettingsRepository(private val context: Context) {
         val exportMedia: Boolean = true,
         /** Whether a chat still called "New Chat" asks the model for a title after a reply. */
         val autoTitle: Boolean = false,
+        /** Whether sending a message scrolls it up near the top, for the reply to grow in below. */
+        val autoScroll: Boolean = false,
         /** ARGB accent, or 0 for the built-in blue. */
         val accentColor: Int = 0,
         /** Whether the neutral surfaces (cards, menus, dialogs, composer) take the accent's hue. */
@@ -151,6 +153,7 @@ class SettingsRepository(private val context: Context) {
             searchEngine = prefs[KEY_SEARCH_ENGINE] ?: "",
             exportMedia = prefs[KEY_EXPORT_MEDIA] ?: true,
             autoTitle = prefs[KEY_AUTO_TITLE] ?: false,
+            autoScroll = prefs[KEY_AUTO_SCROLL] ?: false,
             accentColor = prefs[KEY_ACCENT] ?: 0,
             tintSurfaces = prefs[KEY_TINT_SURFACES] ?: false,
             avatarSize = normalizeAvatarSize(prefs[KEY_AVATAR_SIZE] ?: DEFAULT_AVATAR_SIZE),
@@ -333,6 +336,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoTitle(enabled: Boolean) {
         context.dataStore.edit { it[KEY_AUTO_TITLE] = enabled }
+    }
+
+    suspend fun setAutoScroll(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_AUTO_SCROLL] = enabled }
     }
 
     suspend fun setAllowCleartext(enabled: Boolean) {
@@ -622,6 +629,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_ASK_TOOLS = stringSetPreferencesKey("ask-tools")
         private val KEY_EXPORT_MEDIA = booleanPreferencesKey("export-media")
         private val KEY_AUTO_TITLE = booleanPreferencesKey("auto-title")
+        private val KEY_AUTO_SCROLL = booleanPreferencesKey("auto-scroll")
         private val KEY_ACCENT = intPreferencesKey("accent-color")
         private val KEY_TINT_SURFACES = booleanPreferencesKey("tint-surfaces")
         private val KEY_AVATAR_SIZE = intPreferencesKey("avatar-size")

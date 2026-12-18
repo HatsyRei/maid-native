@@ -26,6 +26,7 @@
     <string name="context_warning_near">Context nearly full: %1$s / %2$s tokens</string>
     <string name="context_warning_full">Context full: %1$s / %2$s tokens</string>
     <string name="chat_remove_item">Remove %1$s</string>
+    <string name="chat_jump_to_latest">Jump to latest message</string>
 
     <string name="chat_system">System</string>
     <string name="chat_edit_system_prompt">Edit system prompt</string>

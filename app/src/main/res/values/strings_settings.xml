@@ -15,6 +15,8 @@
 
     <!-- Chat section -->
     <string name="settings_chat">Chat</string>
+    <string name="settings_profiles">Names &amp; avatars</string>
+    <string name="settings_data">Data</string>
     <string name="settings_your_avatar">Your profile picture</string>
     <string name="settings_your_name">Your name</string>
     <string name="settings_assistant_avatar">Assistant profile picture</string>
@@ -23,6 +25,8 @@
     <string name="settings_default_system_prompt_description">New chats start with this prompt. Existing chats keep their own.</string>
     <string name="settings_auto_title">Name new chats</string>
     <string name="settings_auto_title_summary">Asks the model to rename New chat. Uses a few extra tokens.</string>
+    <string name="settings_auto_scroll">Enable autoscroll</string>
+    <string name="settings_auto_scroll_summary">Scrolls to the top of the latest message automatically.</string>
     <string name="settings_export_media">Export media</string>
     <string name="settings_export_media_summary">Includes attached images and audio in exported conversations.</string>
     <string name="settings_avatar_size">Profile picture size</string>

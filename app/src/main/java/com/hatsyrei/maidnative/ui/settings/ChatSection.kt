@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,25 +54,21 @@ import kotlin.math.roundToInt
 
 private val AVATAR_SIZE = 56.dp
 
-/** Display names and pictures used for the role labels on message cards, and the prompt new chats start with. */
+/** Display names and pictures used for the role labels on message cards; a subsection of App. */
 @Composable
-internal fun ChatSection(
+internal fun ProfileSection(
     userName: String,
     assistantName: String,
     userAvatar: Long,
     assistantAvatar: Long,
     avatarSize: Int,
-    exportMedia: Boolean,
-    autoTitle: Boolean,
-    systemPrompt: String,
-    promptPresets: List<PromptPreset>,
     actions: SettingsActions,
 ) {
     // A name is read left to right, so a long one should overflow at its tail.
     val user = rememberTextFieldState(userName, TextRange.Zero)
     val assistant = rememberTextFieldState(assistantName, TextRange.Zero)
 
-    Text(stringResource(R.string.settings_chat), style = MaterialTheme.typography.titleMedium)
+    Label(stringResource(R.string.settings_profiles))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -137,40 +132,46 @@ internal fun ChatSection(
         name = assistant.text.toString(),
         onChange = actions.setAvatarSize,
     )
+}
+
+/** The prompt new chats start with, and how a chat behaves while replies come in. */
+@Composable
+internal fun ChatSection(
+    autoTitle: Boolean,
+    autoScroll: Boolean,
+    systemPrompt: String,
+    promptPresets: List<PromptPreset>,
+    actions: SettingsActions,
+) {
+    Text(stringResource(R.string.settings_chat), style = MaterialTheme.typography.titleMedium)
 
     DefaultSystemPrompt(prompt = systemPrompt, presets = promptPresets, actions = actions)
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_auto_title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(R.string.settings_auto_title_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = autoTitle, onCheckedChange = actions.setAutoTitle)
-    }
+    SwitchRow(
+        title = stringResource(R.string.settings_auto_title),
+        summary = stringResource(R.string.settings_auto_title_summary),
+        checked = autoTitle,
+        onCheckedChange = actions.setAutoTitle,
+    )
+    SwitchRow(
+        title = stringResource(R.string.settings_auto_scroll),
+        summary = stringResource(R.string.settings_auto_scroll_summary),
+        checked = autoScroll,
+        onCheckedChange = actions.setAutoScroll,
+    )
+}
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_export_media), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(R.string.settings_export_media_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = exportMedia, onCheckedChange = actions.setExportMedia)
-    }
+/** What leaves the app with an export. */
+@Composable
+internal fun DataSection(exportMedia: Boolean, actions: SettingsActions) {
+    Text(stringResource(R.string.settings_data), style = MaterialTheme.typography.titleMedium)
+
+    SwitchRow(
+        title = stringResource(R.string.settings_export_media),
+        summary = stringResource(R.string.settings_export_media_summary),
+        checked = exportMedia,
+        onCheckedChange = actions.setExportMedia,
+    )
 }
 
 /**

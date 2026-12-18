@@ -45,6 +45,7 @@ class SettingsActions(
     val removeAvatar: (AvatarStore.Role) -> Unit,
     val setExportMedia: (Boolean) -> Unit,
     val setAutoTitle: (Boolean) -> Unit,
+    val setAutoScroll: (Boolean) -> Unit,
     val setDefaultSystemPrompt: (String) -> Unit,
     val savePromptPreset: (id: String?, name: String, text: String) -> Unit,
     val deletePromptPreset: (id: String) -> Unit,

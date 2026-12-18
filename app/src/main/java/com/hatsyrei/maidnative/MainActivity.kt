@@ -154,6 +154,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             removeAvatar = viewModel::removeAvatar,
             setExportMedia = viewModel::setExportMedia,
             setAutoTitle = viewModel::setAutoTitle,
+            setAutoScroll = viewModel::setAutoScroll,
             setDefaultSystemPrompt = viewModel::setDefaultSystemPrompt,
             savePromptPreset = viewModel::savePromptPreset,
             deletePromptPreset = viewModel::deletePromptPreset,

@@ -444,6 +444,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setExportMedia(enabled: Boolean) = viewModelScope.launch { settingsRepo.setExportMedia(enabled) }
     fun setAutoTitle(enabled: Boolean) = viewModelScope.launch { settingsRepo.setAutoTitle(enabled) }
+
+    fun setAutoScroll(enabled: Boolean) = viewModelScope.launch { settingsRepo.setAutoScroll(enabled) }
     fun setAccentColor(argb: Int) = viewModelScope.launch { settingsRepo.setAccentColor(argb) }
     fun setTintSurfaces(enabled: Boolean) = viewModelScope.launch { settingsRepo.setTintSurfaces(enabled) }
     fun setAvatarSize(dp: Int) = viewModelScope.launch { settingsRepo.setAvatarSize(dp) }

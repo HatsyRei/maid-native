@@ -15,6 +15,8 @@
 
     <!-- Chat section -->
     <string name="settings_chat">聊天</string>
+    <string name="settings_profiles">名称与头像</string>
+    <string name="settings_data">数据</string>
     <string name="settings_your_avatar">你的头像</string>
     <string name="settings_your_name">你的名称</string>
     <string name="settings_assistant_avatar">助手头像</string>
@@ -23,6 +25,8 @@
     <string name="settings_default_system_prompt_description">新会话以此提示词开始，已有会话保留各自的提示词。</string>
     <string name="settings_auto_title">自动命名新会话</string>
     <string name="settings_auto_title_summary">让模型为“新建会话”重新命名。会额外消耗少量 token。</string>
+    <string name="settings_auto_scroll">启用自动滚动</string>
+    <string name="settings_auto_scroll_summary">自动滚动到最新消息的顶部。</string>
     <string name="settings_export_media">导出媒体附件</string>
     <string name="settings_export_media_summary">导出会话时包含附加的图片和音频。</string>
     <string name="settings_avatar_size">头像大小</string>

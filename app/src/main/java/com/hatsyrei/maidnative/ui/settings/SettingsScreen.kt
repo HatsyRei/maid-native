@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -203,24 +202,12 @@ fun SettingsScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_allow_http), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_allow_http_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = state.settings.allowCleartext,
-                    onCheckedChange = actions.setAllowCleartext,
-                )
-            }
+            SwitchRow(
+                title = stringResource(R.string.settings_allow_http),
+                summary = stringResource(R.string.settings_allow_http_summary),
+                checked = state.settings.allowCleartext,
+                onCheckedChange = actions.setAllowCleartext,
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -293,24 +280,12 @@ fun SettingsScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_thinking), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_thinking_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = state.settings.reasoning,
-                    onCheckedChange = actions.setReasoning,
-                )
-            }
+            SwitchRow(
+                title = stringResource(R.string.settings_thinking),
+                summary = stringResource(R.string.settings_thinking_summary),
+                checked = state.settings.reasoning,
+                onCheckedChange = actions.setReasoning,
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -321,20 +296,28 @@ fun SettingsScreen(
                 actions = actions,
             )
 
-            Spacer(Modifier.height(8.dp))
-
-            ChatSection(
+            ProfileSection(
                 userName = state.settings.userName,
                 assistantName = state.settings.assistantName,
                 userAvatar = state.settings.userAvatar,
                 assistantAvatar = state.settings.assistantAvatar,
                 avatarSize = state.settings.avatarSize,
-                exportMedia = state.settings.exportMedia,
+                actions = actions,
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            ChatSection(
                 autoTitle = state.settings.autoTitle,
+                autoScroll = state.settings.autoScroll,
                 systemPrompt = state.settings.systemPrompt,
                 promptPresets = promptPresets,
                 actions = actions,
             )
+
+            Spacer(Modifier.height(8.dp))
+
+            DataSection(exportMedia = state.settings.exportMedia, actions = actions)
         }
     }
 

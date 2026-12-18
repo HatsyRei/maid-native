@@ -470,6 +470,12 @@ private fun ChatScaffold(
                 // it is keyed on the tree rather than re-run by every busy,
                 // error or model-refresh flip.
                 val conversation = remember(state.mappings, activeRoot) { state.conversation }
+                AnchorSentMessages(
+                    listState = listState,
+                    root = activeRoot,
+                    conversation = conversation,
+                    enabled = state.settings.autoScroll,
+                )
                 val latestId = conversation.lastOrNull()?.id
                 val ready = state.ready
                 // Decoded here rather than per bubble: every row would otherwise
@@ -567,6 +573,16 @@ private fun ChatScaffold(
                     modifier = Modifier.align(Alignment.TopEnd),
                     trailingSpacerHeight = spacerHeight,
                     resetKey = state.root,
+                )
+                // Inset past the scrollbar's grab strip on the right edge.
+                JumpToLatestButton(
+                    listState = listState,
+                    latestIndex = conversation.size,
+                    // A send changes the newest message; a reply finishing clears streamingId.
+                    wakeKey = latestId to streamingId,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 24.dp, bottom = 16.dp),
                 )
             }
             state.error?.let { err ->
