@@ -88,6 +88,7 @@ import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import com.hatsyrei.maidnative.ui.icons.ContentCopyIcon
 import com.hatsyrei.maidnative.ui.markdown.MarkdownText
 import com.hatsyrei.maidnative.ui.markdown.StreamingMarkdownText
+import com.hatsyrei.maidnative.ui.markdown.mathParagraphs
 import com.hatsyrei.maidnative.ui.markdown.textWithMath
 import com.hatsyrei.maidnative.ui.theme.LocalChatAppearance
 import com.hatsyrei.maidnative.ui.theme.chatBubbleColor
@@ -377,13 +378,19 @@ internal fun MessageItem(
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
-                    Text(
-                        text = remember(reasoning) { textWithMath(reasoning) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontStyle = FontStyle.Italic,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, start = 4.dp),
-                    )
+                    // Per paragraph, so a streaming trace rebuilds and re-lays out
+                    // only the one still growing, not everything above it.
+                    val paragraphs = remember(reasoning) { mathParagraphs(reasoning) }
+                    Column(modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+                        for (paragraph in paragraphs) {
+                            Text(
+                                text = remember(paragraph) { textWithMath(paragraph) },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontStyle = FontStyle.Italic,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }

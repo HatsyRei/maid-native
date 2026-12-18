@@ -23,6 +23,28 @@ class LatexTest {
     }
 
     @Test
+    fun `math paragraphs convert as the whole does`() {
+        for (text in listOf(
+            "a \$x^2\$\n\nb\n\n\nc \$\\alpha\$",
+            "open \$\$\\frac{1}{2}\n\n\\pi\$\$ close\n\nnext",
+            "costs \$5\n\nand \$10\n\n",
+            "escaped \\\n\nkept",
+        )) {
+            val pieces = mathParagraphs(text)
+            assertEquals(text, pieces.joinToString("\n"))
+            assertEquals(textWithMath(text).text, pieces.joinToString("\n") { textWithMath(it).text })
+        }
+    }
+
+    @Test
+    fun `math paragraphs never cut display math`() {
+        assertEquals(
+            listOf("a\n", "\$\$x\n\ny\$\$ b\n", "c"),
+            mathParagraphs("a\n\n\$\$x\n\ny\$\$ b\n\nc"),
+        )
+    }
+
+    @Test
     fun `relations are spaced whatever the source says`() {
         assertEquals("α ≤ β", latex("\\alpha \\le \\beta"))
         assertEquals("a ≤ b", latex("a\\leq b"))

@@ -56,14 +56,13 @@ fun textWithMath(text: String): AnnotatedString {
                 '$' -> {
                     val display = text.startsWith("$$", i)
                     val delimiter = if (display) 2 else 1
-                    val start = i + delimiter
-                    val end = if (display) closingDisplayMath(text, start) else closingInlineMath(text, start)
+                    val end = mathEnd(text, i, display)
                     if (end < 0) {
-                        i = start
+                        i += delimiter
                     } else {
                         append(text.substring(copied, i))
-                        append(latexToAnnotatedString(text.substring(start, end).trim(), display))
-                        i = end + delimiter
+                        append(latexToAnnotatedString(text.substring(i + delimiter, end - delimiter).trim(), display))
+                        i = end
                         copied = i
                     }
                 }
@@ -72,6 +71,48 @@ fun textWithMath(text: String): AnnotatedString {
         }
         append(text.substring(copied))
     }
+}
+
+/**
+ * [text] cut at its blank lines, never inside math, so [textWithMath] converts
+ * each piece exactly as it would that stretch of the whole: a growing trace then
+ * re-converts and re-lays out only its last piece. Every piece but the last keeps
+ * the first newline of its blank line, so the pieces stacked read as the whole.
+ */
+fun mathParagraphs(text: String): List<String> {
+    if ("\n\n" !in text) return listOf(text)
+    val pieces = ArrayList<String>()
+    var from = 0
+    var i = 0
+    // The same walk as textWithMath, so a cut lands only where it would be outside math.
+    while (i < text.length) {
+        when (text[i]) {
+            '\\' -> i += 2
+            '$' -> {
+                val display = text.startsWith("$$", i)
+                val end = mathEnd(text, i, display)
+                i = if (end < 0) i + if (display) 2 else 1 else end
+            }
+            '\n' -> if (text.startsWith("\n", i + 1)) {
+                pieces += text.substring(from, i + 1)
+                i += 2
+                from = i
+            } else {
+                i++
+            }
+            else -> i++
+        }
+    }
+    pieces += text.substring(from)
+    return pieces
+}
+
+/** Past the closing delimiter of the math [text] opens at [i], or -1 when it is never closed. */
+private fun mathEnd(text: String, i: Int, display: Boolean): Int {
+    val delimiter = if (display) 2 else 1
+    val start = i + delimiter
+    val end = if (display) closingDisplayMath(text, start) else closingInlineMath(text, start)
+    return if (end < 0) -1 else end + delimiter
 }
 
 private fun closingInlineMath(text: String, start: Int): Int {
