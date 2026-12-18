@@ -15,6 +15,8 @@ server.
 [![Latest Release](https://img.shields.io/github/v/release/HatsyRei/maid-native?style=for-the-badge&color=orange)](https://github.com/HatsyRei/maid-native/releases)
 
 <a href="https://f-droid.org/packages/com.hatsyrei.maidnative/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80"></a>
+<a href="https://github.com/HatsyRei/maid-native/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/HatsyRei/maid-native"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
 
 <p align="center">
 <a href="docs/screenshots/chat-multimodal.png"><img src="docs/screenshots/chat-multimodal.png" width="23%" title="Multimodal chat" alt="Chat with an image attachment, a Markdown reply and its generation-stats footnote" /></a>
@@ -32,105 +34,43 @@ Click any screenshot to view it full size.</sub>
 
 ## Features
 
-- **Streaming chat** with Markdown rendering — incrementally parsed while the
-  reply streams, so long answers stay smooth.
-- **Branching conversation trees** — edit, revise or regenerate any message and
-  step between siblings with `‹ n/N ›` instead of a linear log.
-- **Media attachments** — images, audio and text files, gated on the model's
-  reported modalities.
-- **Reply prefill** — start the model's reply with your own text and let it
-  continue from there (works on llama.cpp; other endpoints may ignore or
-  reject it).
-- **Automatic chat titles** — opt-in: alongside its reply, the model names a
-  chat still called "New chat", at the cost of one short extra request.
-- **Context compaction** — **Compact** in a chat's Properties has the model
-  summarise it into a compaction card, or **Compaction** in the `+` menu
-  lets you write one.
-  Only the system prompt, the latest card and the messages after it are sent;
-  everything before stays in the chat to read. Cards collapse like the system
-  prompt and can be regenerated (as a new branch), modified or deleted.
-- **Context size warning** — give a chat its context size in Properties, and an
-  amber notice offers to compact once the conversation, as the endpoint last
-  counted it, nears that size.
-- **Chat import / export** — per-chat, multi-file import, and backup-all via the
-  Storage Access Framework, in the RN-compatible JSON format.
-- **LAN endpoint discovery** — scan your subnet (configurable port and prefix)
-  to find a local llama.cpp / OpenAI-compatible server without typing an IP.
-- **API keys encrypted at rest** with an AndroidKeyStore AES/GCM key that never
-  leaves the device, and kept out of cloud backups.
-- **Works offline** — history lives in Room, so browsing and reading need no
-  network at all.
-- **Collapsible reasoning** — `<think>` output is rendered separately and folds
-  away, and a **Thinking** toggle asks the endpoint to turn the model's
-  reasoning trace on or off (endpoints that don't support the request ignore
-  it).
-- **Generation stats** — a footnote under each reply with its token count,
-  generation time and tokens/s, plus a per-chat **Properties** dialog
-  summarising the active thread: conversation size, average speed, response
-  time and time to first token, plus the thread's linked files. Counts come
-  from the server's `usage` chunk and llama.cpp `timings`; edited or stopped
-  replies are reported as bounds rather than guessed at.
-- **Sampling and penalty controls** — temperature, top P, top K, min P, and the
-  frequency and presence penalties. Every field is off by default and an off
-  field is left out of the request entirely, so your server's flags and the
-  sampling llama.cpp reads from the model's metadata keep deciding it.
-- **Tool calling** — opt-in, on-device tools the model can call mid-reply:
-  **Date & time** (the phone's local time, weekday and zone), a **Dice
-  roller** (`2d6`, `1d20+5`, …) for tabletop sessions, **Fetch URL** (reads a
-  web page or text file as plain text, local network included; the model
-  pages through long content 8k characters at a time by default, choosing its
-  own offset and length), **Web search** (returns titles, links and snippets
-  from a search engine you add, such as your own SearXNG instance; no engine
-  is built in) and **JavaScript** (runs code in a sandbox for exact
-  math and data work). Calls show inline as collapsible rows, and **Modify**
-  can edit or remove a call's arguments and result. Each tool is **Off**,
-  **Ask** or **Allow**: a call to an **Ask** tool waits in the chat with its
-  arguments and **Deny** / **Allow** (plus **Allow all** when the model makes
-  several at once, and **Don't ask again**); a denied call tells the model so
-  and the reply carries on. Needs a model and endpoint with tool-call support.
-- **Linked files** — with **Files** on in the Tools dialog, the `+` menu can link an
-  existing text file or create a new one (any extension) to send with a
-  message. The model can then read it by line, search it, append to it or make
-  targeted edits in place for the rest of the thread — handy for document work
-  or a running notes file. Uses the system file picker, so the app needs no
-  storage permission and only ever sees the files you pick. Linked files show
-  on their message and in **Properties**; tap one to view it, or unlink it. A
-  file the app can no longer reach (say, in an imported chat) shows a broken-link
-  icon; tap it to pick the file again.
-- **MCP servers** — the **MCP** chip beside Tools adds remote [Model Context
-  Protocol](https://modelcontextprotocol.io) servers, alongside the built-in
-  tools:
-  - **Streamable HTTP** with an optional bearer token (encrypted at rest like
-    API keys). Point it at a server on your network, in the cloud, or on the
-    phone itself (e.g. in Termux, at `http://127.0.0.1`). Plain `http://`
-    servers, local ones included, need **Allow HTTP endpoints**, the same
-    switch the chat endpoint uses.
-  - **Tools are listed as soon as the URL is entered** and cached, so a reply
-    never waits on the server just to know what it offers; **Refresh tools**
-    picks up changes.
-  - **Per-tool control** — each tool is **Off**, **Ask** (the default for MCP)
-    or **Allow**, tagged with what the server says it does (network access,
-    writes). **Trust this server** lets all of its tools run without asking.
-  - **Clash-free names** — the model sees `server__tool`, so tools from
-    different servers never collide with each other or the built-ins.
-  - **Results** — text and structured content go back to the model; images
-    and other binary content are noted rather than sent. Server errors and
-    tool failures reach the model as errors it can react to.
-  - Not supported: the older HTTP+SSE transport, local `stdio` servers and
-    OAuth sign-in.
-- **Endpoint presets and a model-picker pill** for switching servers and models
-  in a couple of taps.
-- **System prompts** — set the default every new chat starts with, and save
-  prompts to reuse: apply one to any chat from its system prompt card, or make
-  it the default in Settings.
-- **Personalisation** — AMOLED-true-black theme with a custom accent colour
-  (optionally tinting every surface), composer nameplate art (bundled or
-  your own image), and custom user / assistant display names and profile
-  pictures, sized 30–42 dp in the conversation or hidden altogether.
-- **English and Simplified Chinese** interface, switchable in Settings or the
-  system's per-app language screen (Android 13+). The Chinese translation is
-  based on [@billertwerson-gif](https://github.com/billertwerson-gif)'s work in
-  [#2](https://github.com/HatsyRei/maid-native/pull/2).
+**Chat**
+- Streaming replies with Markdown rendering
+- Branching conversations — edit or regenerate any message and flip between versions
+- Image, audio and text attachments (for models that support them)
+- Collapsible reasoning, with a toggle to turn model thinking on or off
+- Reply prefill — start the model's answer and let it continue
+- Optional automatic chat titles
+- Per-reply stats: tokens, speed and time to first token
+
+**Long conversations**
+- Context compaction — summarise a chat so far and continue from the summary
+- Context size warning when a chat nears its limit
+
+**Tools**
+- Built-in tools: date & time, dice roller, fetch URL, web search (bring your own engine, e.g. SearXNG) and sandboxed JavaScript
+- Linked files the model can read, search and edit
+- Remote MCP servers (Streamable HTTP)
+- Configurable tool permissions: Off, Ask or Allow
+
+**Endpoints & models**
+- Works with any OpenAI-compatible endpoint
+- Easy LAN scan to quickly find server hosted locally
+- Endpoint presets and a quick model picker
+- Optional sampling and penalty controls, left to the server unless set
+- Saved system prompts
+
+**Privacy & data**
+- API keys encrypted on-device and excluded from backups
+- History stored locally and readable offline
+- Import / export chats as JSON
+
+**Personalisation**
+- AMOLED black theme with a custom accent colour
+- Custom names, avatars and composer art
+- English and Simplified Chinese
+
+See [SPEC.md](SPEC.md) for the details behind each feature.
 
 ---
 
