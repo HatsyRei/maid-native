@@ -1,0 +1,5 @@
+- Autoscroll is here! Turn it on in Settings > Chat and replies grow into view below your message.
+- New jump-to-latest button whisks you straight to the newest message.
+- Linked files that lost access can now be relinked with a tap.
+- Links in messages render at the right size again.
+- Snappier streaming of long reasoning traces, and a tidier Settings layout.
