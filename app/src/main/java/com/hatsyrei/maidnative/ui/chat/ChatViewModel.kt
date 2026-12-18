@@ -9,21 +9,14 @@ import androidx.lifecycle.viewModelScope
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.db.MaidDatabase
 import com.hatsyrei.maidnative.data.db.MessageRepository
-import com.hatsyrei.maidnative.data.prefs.AppLocale
-import com.hatsyrei.maidnative.data.prefs.SecretUnavailableException
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository
-import com.hatsyrei.maidnative.data.remote.EndpointScanner
 import com.hatsyrei.maidnative.data.remote.Endpoints
-import com.hatsyrei.maidnative.data.remote.HttpStatusException
 import com.hatsyrei.maidnative.data.remote.McpClient
-import com.hatsyrei.maidnative.data.remote.NoLocalAddressException
 import com.hatsyrei.maidnative.data.remote.OpenAiClient
 import com.hatsyrei.maidnative.data.store.AttachmentStore
-import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
-import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
@@ -31,27 +24,23 @@ import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
-import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Reasoning
-import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.FileTools
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.LinkedFileStore
 import com.hatsyrei.maidnative.domain.tools.Mcp
-import com.hatsyrei.maidnative.domain.tools.McpException
-import com.hatsyrei.maidnative.domain.tools.McpServer
-import com.hatsyrei.maidnative.domain.tools.McpToolInfo
 import com.hatsyrei.maidnative.domain.tools.RunJavaScript
-import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.domain.tools.ToolCallStore
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
-import com.hatsyrei.maidnative.domain.tools.ToolPolicy
 import com.hatsyrei.maidnative.domain.tools.ToolText
 import com.hatsyrei.maidnative.domain.tools.Tools
 import com.hatsyrei.maidnative.domain.tools.WebSearch
 import com.hatsyrei.maidnative.domain.tools.linkedFiles
 import com.hatsyrei.maidnative.domain.tree.Mappings
 import com.hatsyrei.maidnative.domain.tree.MessageTree
+import com.hatsyrei.maidnative.ui.common.appString
+import com.hatsyrei.maidnative.ui.common.userMessage
+import com.hatsyrei.maidnative.ui.settings.SettingsController
 import com.hatsyrei.maidnative.ui.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -148,28 +137,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val client = OpenAiClient()
     private val mcp = McpClient()
     private val repo = MessageRepository(MaidDatabase.get(app).messageDao())
-    private val nameplateStore = NameplateStore(app)
-    private val avatarStore = AvatarStore(app)
     private val fileStore = ConversationFileStore(app.contentResolver)
     private val attachmentStore = AttachmentStore(app)
     private val transfer = ChatTransfer(fileStore, attachmentStore)
     private val documents = LinkedDocuments(app.contentResolver)
     private val legacyFile = File(app.filesDir, "messages.json")
 
-    // Below Android 13 the application context keeps the system language.
-    private fun text(@StringRes id: Int, vararg args: Any?): String =
-        AppLocale.wrap(getApplication()).getString(id, *args)
+    private fun text(@StringRes id: Int, vararg args: Any?): String = getApplication<Application>().appString(id, *args)
 
-    // Library messages (DNS, sockets, TLS) are passed through as worded.
-    private fun Throwable.userMessage(): String? = when (this) {
-        is HttpStatusException -> when {
-            code != null && detail != null -> text(R.string.error_http_status_detail, code, detail)
-            code != null -> text(R.string.error_http_status, code)
-            else -> text(R.string.error_request_failed)
-        }
-        is NoLocalAddressException -> text(R.string.error_scan_no_address)
-        else -> message
-    }
+    private fun Throwable.userMessage(): String? = userMessage(getApplication())
 
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
@@ -197,22 +173,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSettings())
 
-    /** Saved endpoints, kept out of [state] since only Settings reads them. */
-    val presets: StateFlow<List<SettingsRepository.EndpointPreset>> = settingsRepo.presets
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    /** Kept out of [state] for the same reason as [presets]; a reply reads it when it starts. */
-    val mcpServers: StateFlow<List<McpServer>> = settingsRepo.mcpServers
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    /** Kept out of [state] for the same reason as [mcpServers]. */
-    val searchEngines: StateFlow<List<SearchEngine>> = settingsRepo.searchEngines
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    /** Saved system prompts, read by Settings and by the chat's system prompt card. */
-    val promptPresets: StateFlow<List<PromptPreset>> = settingsRepo.promptPresets
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Everything the Settings screen changes; it reports through [state] as the chat does. */
+    internal val settingsController = SettingsController(app, viewModelScope, settingsRepo, _state, mcp)
 
     private val stream = StreamController(viewModelScope, client)
 
@@ -333,7 +295,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val s = _state.value.settings
-                if (cleartextBlocked(s.baseURL)) {
+                if (settingsController.cleartextBlocked(s.baseURL)) {
                     _state.update {
                         it.copy(
                             models = emptyList(),
@@ -358,7 +320,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     // Auto-select first model if none valid (mirrors open-ai.tsx).
                     if (ids.isNotEmpty() && (current.isEmpty() || !ids.contains(current))) {
-                        setModel(ids.first())
+                        settingsController.setModel(ids.first())
                     }
                 }.onFailure { failure ->
                     // Silent (startup) failures leave the reading surface clean;
@@ -374,194 +336,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 _state.update { it.copy(refreshingModels = false) }
             }
-        }
-    }
-
-    /**
-     * True when [url] is plain HTTP and the user has not allowed that.
-     *
-     * Consulted only where an endpoint is contacted: [refreshModels] and
-     * [listMcpTools] (requests leave out such MCP servers' tools the same way).
-     * Configuring an endpoint — typing one,
-     * applying a preset, adopting a scan result — is always allowed to succeed,
-     * so the app never silently discards a URL the user asked for; the refusal
-     * lands once, at the point the endpoint is actually contacted, where the
-     * warning can name the fix.
-     */
-    private fun cleartextBlocked(url: String): Boolean =
-        Endpoints.isCleartext(url) && !_state.value.settings.allowCleartext
-
-    fun setBaseURL(value: String) = viewModelScope.launch {
-        // `error` is deliberately left alone: the endpoint change triggers a
-        // model fetch whose result owns it, and clearing it here would race
-        // that fetch and could swallow its warning.
-        val dropped = settingsRepo.setBaseURL(value.trim()) ?: return@launch
-        _state.update {
-            it.copy(
-                credentialNotice = text(R.string.notice_key_cleared_moved, dropped),
-            )
-        }
-    }
-
-    // A key that cannot be encrypted is not stored at all. Keeping the
-    // plaintext instead would leave the user believing it is protected.
-    fun setApiKey(value: String) =
-        viewModelScope.launch { guardCredentials { settingsRepo.setApiKey(value) } }
-
-    /** The settings collector refetches (or blocks) the models once the write lands. */
-    fun setAllowCleartext(enabled: Boolean) =
-        viewModelScope.launch { settingsRepo.setAllowCleartext(enabled) }
-
-    fun setModel(value: String) = viewModelScope.launch { settingsRepo.setModel(value) }
-    fun setReasoning(enabled: Boolean) = viewModelScope.launch { settingsRepo.setReasoning(enabled) }
-    fun setSampling(value: Sampling) = viewModelScope.launch { settingsRepo.setSampling(value) }
-    fun setToolPolicies(policies: Map<String, ToolPolicy>) =
-        viewModelScope.launch { settingsRepo.setToolPolicies(policies) }
-
-    fun setSearchEngines(engines: List<SearchEngine>, active: String) =
-        viewModelScope.launch { settingsRepo.setSearchEngines(engines, active) }
-
-    fun setMcpServers(servers: List<McpServer>) =
-        viewModelScope.launch { guardCredentials { settingsRepo.setMcpServers(servers) } }
-
-    /**
-     * For the server dialog, which shows what failed; throws rather than reporting through [state].
-     * A plain HTTP server is refused here just as [refreshModels] refuses the chat endpoint.
-     */
-    suspend fun listMcpTools(url: String, token: String): List<McpToolInfo> {
-        if (cleartextBlocked(url)) throw McpException(text(R.string.mcp_url_cleartext_blocked))
-        return mcp.listTools(url, token)
-    }
-
-    fun setExportMedia(enabled: Boolean) = viewModelScope.launch { settingsRepo.setExportMedia(enabled) }
-    fun setAutoTitle(enabled: Boolean) = viewModelScope.launch { settingsRepo.setAutoTitle(enabled) }
-
-    fun setAutoScroll(enabled: Boolean) = viewModelScope.launch { settingsRepo.setAutoScroll(enabled) }
-    fun setAccentColor(argb: Int) = viewModelScope.launch { settingsRepo.setAccentColor(argb) }
-    fun setTintSurfaces(enabled: Boolean) = viewModelScope.launch { settingsRepo.setTintSurfaces(enabled) }
-    fun setAvatarSize(dp: Int) = viewModelScope.launch { settingsRepo.setAvatarSize(dp) }
-    fun setUserName(value: String) = viewModelScope.launch { settingsRepo.setUserName(value) }
-    fun setAssistantName(value: String) = viewModelScope.launch { settingsRepo.setAssistantName(value) }
-    fun setNameplate(value: String) = viewModelScope.launch { settingsRepo.setNameplate(value) }
-    fun setDefaultSystemPrompt(value: String) = viewModelScope.launch { settingsRepo.setSystemPrompt(value) }
-    fun savePromptPreset(id: String?, name: String, text: String) =
-        viewModelScope.launch { settingsRepo.savePromptPreset(id, name, text) }
-    fun deletePromptPreset(id: String) = viewModelScope.launch { settingsRepo.deletePromptPreset(id) }
-
-    fun savePreset(name: String, baseURL: String, apiKey: String) =
-        viewModelScope.launch { guardCredentials { settingsRepo.savePreset(name, baseURL, apiKey) } }
-
-    fun applyPreset(preset: SettingsRepository.EndpointPreset) = viewModelScope.launch {
-        if (!preset.keyReadable) {
-            _state.update {
-                it.copy(
-                    credentialNotice = text(R.string.notice_preset_key_unreadable, preset.name),
-                )
-            }
-            return@launch
-        }
-        guardCredentials { settingsRepo.applyPreset(preset) }
-    }
-
-    fun renamePreset(id: String, name: String) =
-        viewModelScope.launch { guardCredentials { settingsRepo.renamePreset(id, name) } }
-
-    fun deletePreset(id: String) =
-        viewModelScope.launch { guardCredentials { settingsRepo.deletePreset(id) } }
-
-    /**
-     * Runs a credential write, which fails as a unit if the Keystore is
-     * unavailable. Nothing is persisted in that case.
-     */
-    private suspend fun guardCredentials(block: suspend () -> Unit) {
-        runCatching { block() }
-            .onSuccess { _state.update { it.copy(credentialNotice = null) } }
-            .onFailure { failure -> _state.update { it.copy(credentialNotice = failure.notice()) } }
-    }
-
-    private fun Throwable.notice(): String = when (this) {
-        is SecretUnavailableException -> message ?: text(R.string.notice_key_insecure)
-        else -> text(R.string.notice_key_save_failed, message ?: this::class.java.simpleName)
-    }
-
-    /** Copies the picked image into app storage, then selects it. */
-    fun importNameplate(uri: Uri) = viewModelScope.launch {
-        val imported = withContext(Dispatchers.IO) {
-            runCatching { nameplateStore.import(uri) }.getOrDefault(false)
-        }
-        if (imported) {
-            settingsRepo.setCustomNameplate(System.currentTimeMillis())
-        } else {
-            _state.update { it.copy(error = text(R.string.error_image_load)) }
-        }
-    }
-
-    /** Copies the picked image into app storage as [role]'s profile picture. */
-    fun importAvatar(role: AvatarStore.Role, uri: Uri) = viewModelScope.launch {
-        val imported = withContext(Dispatchers.IO) {
-            runCatching { avatarStore.import(role, uri) }.getOrDefault(false)
-        }
-        if (imported) {
-            settingsRepo.setAvatar(role, System.currentTimeMillis())
-        } else {
-            _state.update { it.copy(error = text(R.string.error_image_load)) }
-        }
-    }
-
-    fun removeAvatar(role: AvatarStore.Role) = viewModelScope.launch {
-        withContext(Dispatchers.IO) { avatarStore.delete(role) }
-        settingsRepo.setAvatar(role, 0L)
-    }
-
-    /** Clear transient scan state so re-entering Settings shows a fresh scan button. */
-    fun resetScan() {
-        _state.update { it.copy(scanning = false, foundURL = null) }
-    }
-
-    /**
-     * Sweep the local subnet for an OpenAI-compatible endpoint on [port] and
-     * adopt the first match. The options are persisted first so the scan dialog
-     * reopens with the same choice. On success the endpoint is saved
-     * automatically, which triggers model loading via the settings collector.
-     *
-     * The probes carry no credentials ([EndpointScanner] builds a bare GET), so
-     * the sweep itself discloses nothing to the hosts it touches. A result is
-     * adopted even when plain HTTP is not allowed: the endpoint is still the
-     * right one, and the model fetch that follows explains what to turn on.
-     */
-    fun scanEndpoint(port: Int, prefixLength: Int) {
-        if (_state.value.scanning) return
-        _state.update { it.copy(scanning = true, foundURL = null, error = null) }
-        viewModelScope.launch {
-            settingsRepo.setScanOptions(port, prefixLength)
-            val found = withContext(Dispatchers.IO) {
-                runCatching { EndpointScanner.scanForEndpoint(port, prefixLength) }
-            }
-            found.onSuccess { url ->
-                if (url != null) {
-                    _state.update { it.copy(foundURL = url) }
-                    // Triggers refreshModels via the settings collector. Any key
-                    // bound to the previous endpoint is dropped by the write, so
-                    // that fetch cannot carry it to whichever host won the race.
-                    val dropped = settingsRepo.setBaseURL(url)
-                    if (dropped != null) {
-                        _state.update {
-                            it.copy(
-                                credentialNotice = text(R.string.notice_key_cleared_scan, dropped),
-                            )
-                        }
-                    }
-                } else {
-                    _state.update {
-                        it.copy(
-                            error = text(R.string.error_scan_none, port, prefixLength),
-                        )
-                    }
-                }
-            }.onFailure { failure ->
-                _state.update { it.copy(error = failure.userMessage()) }
-            }
-            _state.update { it.copy(scanning = false) }
         }
     }
 
@@ -1037,7 +811,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             Compaction.context(thread)
         }
-        val servers = if (compacting) emptyList() else mcpServers.value
+        val servers = if (compacting) emptyList() else settingsController.mcpServers.value
         // The whole thread: a file linked before the latest card is still the chat's.
         val fileTools = if (FileTools.name in s.enabledTools && !compacting) {
             FileTools.of(LinkedFileStore.inThread(thread), documents)
@@ -1045,7 +819,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             emptyList()
         }
         val webSearch = if (WebSearch.name in s.enabledTools && !compacting) {
-            WebSearch.of(WebSearch.active(searchEngines.value, s.searchEngine), s.allowCleartext)
+            WebSearch.of(WebSearch.active(settingsController.searchEngines.value, s.searchEngine), s.allowCleartext)
         } else {
             emptyList()
         }
@@ -1135,14 +909,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 for (target in targets) {
                     when (target) {
-                        is AskTarget.Switch -> settingsRepo.stopAsking(target.name)
-                        is AskTarget.Server -> guardCredentials {
-                            settingsRepo.setMcpServers(
-                                mcpServers.value.map {
-                                    if (it.id == target.server) it.copy(trustedTools = it.trustedTools + target.tool) else it
-                                },
-                            )
-                        }
+                        is AskTarget.Switch -> settingsController.stopAsking(target.name)
+                        is AskTarget.Server -> settingsController.trustTool(target.server, target.tool)
                     }
                 }
             }

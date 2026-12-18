@@ -88,6 +88,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
     // Handed down unread, so only the streaming bubble observes each token.
     val streaming = viewModel.streaming.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.Chat) }
+    val settings = viewModel.settingsController
 
     // Remembered once: the point of the holders is that the screens below see a
     // stable instance rather than fresh method references every recomposition.
@@ -121,9 +122,9 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             renameChat = viewModel::renameChat,
             deleteChat = viewModel::deleteChat,
             setSystemPrompt = viewModel::setSystemPrompt,
-            savePromptPreset = viewModel::savePromptPreset,
-            deletePromptPreset = viewModel::deletePromptPreset,
-            selectModel = viewModel::setModel,
+            savePromptPreset = settings::savePromptPreset,
+            deletePromptPreset = settings::deletePromptPreset,
+            selectModel = settings::setModel,
             exportFileName = viewModel::exportFileName,
             exportConversation = viewModel::exportConversation,
             importConversations = viewModel::importConversations,
@@ -133,38 +134,38 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
     }
     val settingsActions = remember(viewModel) {
         SettingsActions(
-            setBaseURL = viewModel::setBaseURL,
-            setApiKey = viewModel::setApiKey,
-            setAllowCleartext = viewModel::setAllowCleartext,
-            setModel = viewModel::setModel,
+            setBaseURL = settings::setBaseURL,
+            setApiKey = settings::setApiKey,
+            setAllowCleartext = settings::setAllowCleartext,
+            setModel = settings::setModel,
             refreshModels = viewModel::refreshModels,
-            setReasoning = viewModel::setReasoning,
-            setSampling = viewModel::setSampling,
-            setToolPolicies = viewModel::setToolPolicies,
-            setMcpServers = viewModel::setMcpServers,
-            setSearchEngines = viewModel::setSearchEngines,
-            listMcpTools = viewModel::listMcpTools,
-            scan = viewModel::scanEndpoint,
-            resetScan = viewModel::resetScan,
-            savePreset = viewModel::savePreset,
-            applyPreset = viewModel::applyPreset,
-            renamePreset = viewModel::renamePreset,
-            deletePreset = viewModel::deletePreset,
-            setAccentColor = viewModel::setAccentColor,
-            setTintSurfaces = viewModel::setTintSurfaces,
-            setAvatarSize = viewModel::setAvatarSize,
-            setNameplate = viewModel::setNameplate,
-            importNameplate = viewModel::importNameplate,
-            setUserName = viewModel::setUserName,
-            setAssistantName = viewModel::setAssistantName,
-            importAvatar = viewModel::importAvatar,
-            removeAvatar = viewModel::removeAvatar,
-            setExportMedia = viewModel::setExportMedia,
-            setAutoTitle = viewModel::setAutoTitle,
-            setAutoScroll = viewModel::setAutoScroll,
-            setDefaultSystemPrompt = viewModel::setDefaultSystemPrompt,
-            savePromptPreset = viewModel::savePromptPreset,
-            deletePromptPreset = viewModel::deletePromptPreset,
+            setReasoning = settings::setReasoning,
+            setSampling = settings::setSampling,
+            setToolPolicies = settings::setToolPolicies,
+            setMcpServers = settings::setMcpServers,
+            setSearchEngines = settings::setSearchEngines,
+            listMcpTools = settings::listMcpTools,
+            scan = settings::scanEndpoint,
+            resetScan = settings::resetScan,
+            savePreset = settings::savePreset,
+            applyPreset = settings::applyPreset,
+            renamePreset = settings::renamePreset,
+            deletePreset = settings::deletePreset,
+            setAccentColor = settings::setAccentColor,
+            setTintSurfaces = settings::setTintSurfaces,
+            setAvatarSize = settings::setAvatarSize,
+            setNameplate = settings::setNameplate,
+            importNameplate = settings::importNameplate,
+            setUserName = settings::setUserName,
+            setAssistantName = settings::setAssistantName,
+            importAvatar = settings::importAvatar,
+            removeAvatar = settings::removeAvatar,
+            setExportMedia = settings::setExportMedia,
+            setAutoTitle = settings::setAutoTitle,
+            setAutoScroll = settings::setAutoScroll,
+            setDefaultSystemPrompt = settings::setDefaultSystemPrompt,
+            savePromptPreset = settings::savePromptPreset,
+            deletePromptPreset = settings::deletePromptPreset,
         )
     }
 
@@ -194,7 +195,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
         // written into the activity's Bundle, so its keys must be types the
         // Bundle can store.
         screenState.SaveableStateProvider(target.name) {
-            val promptPresets by viewModel.promptPresets.collectAsStateWithLifecycle()
+            val promptPresets by settings.promptPresets.collectAsStateWithLifecycle()
             when (target) {
                 Screen.Chat -> ChatScreen(
                     state = state,
@@ -205,9 +206,9 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
 
                 Screen.Settings -> {
                     BackHandler { screen = Screen.Chat }
-                    val presets by viewModel.presets.collectAsStateWithLifecycle()
-                    val mcpServers by viewModel.mcpServers.collectAsStateWithLifecycle()
-                    val searchEngines by viewModel.searchEngines.collectAsStateWithLifecycle()
+                    val presets by settings.presets.collectAsStateWithLifecycle()
+                    val mcpServers by settings.mcpServers.collectAsStateWithLifecycle()
+                    val searchEngines by settings.searchEngines.collectAsStateWithLifecycle()
                     SettingsScreen(
                         state = state,
                         presets = presets,
