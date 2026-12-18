@@ -1,32 +1,13 @@
 package com.hatsyrei.maidnative.ui.chat
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +24,8 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.ui.common.AppDialog
+import com.hatsyrei.maidnative.ui.common.PresetRow
+import com.hatsyrei.maidnative.ui.common.PresetSheet
 import com.hatsyrei.maidnative.ui.common.SheetListItem
 import com.hatsyrei.maidnative.ui.icons.AddIcon
 import com.hatsyrei.maidnative.ui.icons.SaveAltIcon
@@ -136,7 +119,6 @@ internal fun PromptPresetManager(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PromptPresetSheet(
     presets: List<PromptPreset>,
@@ -149,13 +131,13 @@ private fun PromptPresetSheet(
     onDismiss: () -> Unit,
 ) {
     val active = current.trim()
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding()) {
-            Text(
-                text = stringResource(R.string.prompt_presets_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-            )
+    PresetSheet(
+        title = stringResource(R.string.prompt_presets_title),
+        emptyText = stringResource(R.string.prompt_empty),
+        presets = presets,
+        key = { it.id },
+        onDismiss = onDismiss,
+        actions = {
             SheetListItem(
                 onClick = onSaveCurrent,
                 supportingContent = { Text(active, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -169,106 +151,18 @@ private fun PromptPresetSheet(
             ) {
                 Text(stringResource(R.string.prompt_new))
             }
-            HorizontalDivider()
-            if (presets.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.prompt_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                )
-            } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(presets, key = { it.id }) { preset ->
-                        PromptPresetRow(
-                            preset = preset,
-                            active = preset.text == active,
-                            onApply = { onApply(preset) },
-                            onEdit = { onEdit(preset) },
-                            onDelete = { onDelete(preset) },
-                        )
-                    }
-                }
-            }
+        },
+    ) { preset ->
+        PresetRow(
+            name = preset.name,
+            active = preset.text == active,
+            editLabel = stringResource(R.string.action_edit),
+            onApply = { onApply(preset) },
+            onEdit = { onEdit(preset) },
+            onDelete = { onDelete(preset) },
+        ) {
+            Text(preset.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-private val MenuItemPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
-
-/** On top of the 12dp the menu item already puts between label and trailing icon. */
-private val MenuIconGap = 8.dp
-
-@Composable
-private fun PromptPresetRow(
-    preset: PromptPreset,
-    active: Boolean,
-    onApply: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    SheetListItem(
-        onClick = onApply,
-        supportingContent = { Text(preset.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        leadingContent = {
-            if (active) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = stringResource(R.string.preset_in_use),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Spacer(Modifier.size(24.dp))
-            }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.preset_options))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_edit)) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Filled.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.padding(start = MenuIconGap),
-                            )
-                        },
-                        contentPadding = MenuItemPadding,
-                        onClick = {
-                            menuOpen = false
-                            onEdit()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(start = MenuIconGap),
-                            )
-                        },
-                        contentPadding = MenuItemPadding,
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
-            }
-        },
-    ) {
-        Text(
-            text = preset.name,
-            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

@@ -1,56 +1,26 @@
 package com.hatsyrei.maidnative.ui.settings
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
+import com.hatsyrei.maidnative.ui.common.PresetRow
+import com.hatsyrei.maidnative.ui.common.PresetSheet
 import com.hatsyrei.maidnative.ui.common.SheetListItem
 import com.hatsyrei.maidnative.ui.common.TextInputDialog
-
-private val MenuItemPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
-
-/** On top of the 12dp the menu item already puts between label and trailing icon. */
-private val MenuIconGap = 8.dp
 
 /**
  * The saved Base URL + API key pairs, as a bottom sheet: saving and loading share
  * one affordance, and the extra height over a dialog leaves room for each row's
  * rename/delete menu.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EndpointPresetSheet(
     presets: List<EndpointPreset>,
@@ -62,13 +32,13 @@ internal fun EndpointPresetSheet(
     onDelete: (EndpointPreset) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding()) {
-            Text(
-                text = stringResource(R.string.settings_saved_endpoints),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-            )
+    PresetSheet(
+        title = stringResource(R.string.settings_saved_endpoints),
+        emptyText = stringResource(R.string.preset_empty),
+        presets = presets,
+        key = { it.id },
+        onDismiss = onDismiss,
+        actions = {
             SheetListItem(
                 onClick = onSaveCurrent,
                 supportingContent = {
@@ -78,45 +48,16 @@ internal fun EndpointPresetSheet(
             ) {
                 Text(stringResource(R.string.preset_save_current))
             }
-            HorizontalDivider()
-            if (presets.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.preset_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                )
-            } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(presets, key = { it.id }) { preset ->
-                        PresetRow(
-                            preset = preset,
-                            active = preset.baseURL == activeBaseURL &&
-                                preset.keyReadable &&
-                                preset.apiKey == activeApiKey,
-                            onApply = { onApply(preset) },
-                            onRename = { onRename(preset) },
-                            onDelete = { onDelete(preset) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PresetRow(
-    preset: EndpointPreset,
-    active: Boolean,
-    onApply: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    SheetListItem(
-        onClick = onApply,
-        supportingContent = {
+        },
+    ) { preset ->
+        PresetRow(
+            name = preset.name,
+            active = preset.baseURL == activeBaseURL && preset.keyReadable && preset.apiKey == activeApiKey,
+            editLabel = stringResource(R.string.action_rename),
+            onApply = { onApply(preset) },
+            onEdit = { onRename(preset) },
+            onDelete = { onDelete(preset) },
+        ) {
             Column {
                 Text(preset.baseURL, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (preset.keyReadable) {
@@ -134,69 +75,7 @@ private fun PresetRow(
                     )
                 }
             }
-        },
-        leadingContent = {
-            if (active) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = stringResource(R.string.preset_in_use),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Spacer(Modifier.size(24.dp))
-            }
-        },
-        trailingContent = {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.preset_options))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_rename)) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Filled.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.padding(start = MenuIconGap),
-                            )
-                        },
-                        contentPadding = MenuItemPadding,
-                        onClick = {
-                            menuOpen = false
-                            onRename()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(start = MenuIconGap),
-                            )
-                        },
-                        contentPadding = MenuItemPadding,
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
-                }
-            }
-        },
-    ) {
-        Text(
-            text = preset.name,
-            color = if (active) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        }
     }
 }
 
