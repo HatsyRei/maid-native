@@ -58,9 +58,11 @@ class HttpStatusException(
             } else {
                 text.takeUnless { it.startsWith("<") }
             }
-            val line = message?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val line = message?.replace(WHITESPACE, " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             return if (line.length > MAX_DETAIL) line.take(MAX_DETAIL - 1) + "…" else line
         }
+
+        private val WHITESPACE = Regex("\\s+")
 
         private fun JSONObject.stringOrNull(key: String): String? =
             (opt(key) as? String)?.takeIf { it.isNotBlank() }
@@ -148,7 +150,7 @@ class OpenAiClient {
             if (!response.isSuccessful) {
                 throw HttpStatusException(response.code, HttpStatusException.detailOf(errorBody(response)))
             }
-            val body = response.body.string()
+            val body = boundedBody(response)
             val data = JSONObject(body).optJSONArray("data") ?: JSONArray()
             (0 until data.length()).mapNotNull { data.optJSONObject(it) }
         }
@@ -210,7 +212,7 @@ class OpenAiClient {
         return runCatching {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                val modalities = JSONObject(response.body.string())
+                val modalities = JSONObject(boundedBody(response))
                     .optJSONObject("modalities") ?: return@use null
                 Modalities(
                     vision = modalities.supportFor("vision"),
@@ -496,6 +498,13 @@ class OpenAiClient {
     private fun errorBody(response: okhttp3.Response): String? =
         runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrNull()
 
+    /** A JSON body, refused past [JSON_BODY_BYTES] rather than read whole into memory. */
+    private fun boundedBody(response: okhttp3.Response): String {
+        val source = response.body.source()
+        if (source.request(JSON_BODY_BYTES + 1)) throw IOException("Response is larger than ${JSON_BODY_BYTES shr 20} MiB")
+        return source.buffer.readUtf8()
+    }
+
     private fun Request.Builder.applyAuth(apiKey: String): Request.Builder {
         val key = apiKey.ifEmpty { "local-openai-compatible" }
         return header("Authorization", "Bearer $key")
@@ -648,5 +657,8 @@ class OpenAiClient {
 
         /** Read of an error body; an error page can be anything. */
         private const val ERROR_BODY_BYTES = 64L * 1024
+
+        /** Read of a models list or /props; a router listing hundreds of models stays far below it. */
+        private const val JSON_BODY_BYTES = 4L shl 20
     }
 }
