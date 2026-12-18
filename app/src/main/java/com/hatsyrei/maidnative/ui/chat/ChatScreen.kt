@@ -485,10 +485,10 @@ private fun ChatScaffold(
                 } else {
                     null
                 }
-                // `conversation` walks the thread and allocates a fresh list, so
-                // it is keyed on the tree rather than re-run by every busy,
-                // error or model-refresh flip.
-                val conversation = remember(state.mappings, activeRoot) { state.conversation }
+                // The visible thread: the system root shows as its own card above
+                // the list. A streaming reply stays empty in the tree until the
+                // stream ends or is stopped, then is written exactly once.
+                val conversation = remember(thread) { thread.drop(1) }
                 AnchorSentMessages(
                     listState = listState,
                     root = activeRoot,

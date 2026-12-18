@@ -115,14 +115,6 @@ data class ChatUiState(
     val dismissedWarnings: Map<String, Int> = emptyMap(),
 ) {
     /**
-     * Visible conversation = active thread from root, skipping the system node.
-     * A streaming reply stays empty in the tree until the stream ends or is
-     * stopped, then is written exactly once.
-     */
-    val conversation: List<MessageNode>
-        get() = root?.let { MessageTree.getConversation(mappings, it).drop(1) } ?: emptyList()
-
-    /**
      * The system prompt in force for the active chat: the root node *is* the
      * system message. Until a conversation exists there is no node to read, so
      * fall back to the default every new chat would be seeded with.
