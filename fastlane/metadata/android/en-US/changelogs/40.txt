@@ -1,0 +1,4 @@
+- Thinking levels are here! In Settings > Model, the Thinking slider goes from Auto through low, medium and high, sent as reasoning_effort.
+- Make the levels your own under Thinking > Advanced: add xhigh, max or whatever your models accept.
+- Failed requests can now be retried automatically. Turn it on with the new Retry chip in Settings > Endpoint.
+- Allow HTTP is now a one-tap chip next to Retry.
