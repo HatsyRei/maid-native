@@ -3,6 +3,7 @@ package com.hatsyrei.maidnative.ui.settings
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
+import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.tools.McpServer
@@ -20,6 +21,7 @@ class SettingsActions(
     val setBaseURL: (String) -> Unit,
     val setApiKey: (String) -> Unit,
     val setAllowCleartext: (Boolean) -> Unit,
+    val setRetry: (Retry.Policy) -> Unit,
     val setModel: (String) -> Unit,
     val refreshModels: () -> Unit,
     val setReasoning: (Boolean) -> Unit,

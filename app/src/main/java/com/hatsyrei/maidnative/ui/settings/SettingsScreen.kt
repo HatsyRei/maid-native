@@ -88,6 +88,7 @@ fun SettingsScreen(
     var editingSampling by remember { mutableStateOf<SamplingGroup?>(null) }
     var showTools by remember { mutableStateOf(false) }
     var showMcp by remember { mutableStateOf(false) }
+    var showRetry by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<EndpointPreset?>(null) }
     var savingNew by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<EndpointPreset?>(null) }
@@ -202,12 +203,22 @@ fun SettingsScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            SwitchRow(
-                title = stringResource(R.string.settings_allow_http),
-                summary = stringResource(R.string.settings_allow_http_summary),
-                checked = state.settings.allowCleartext,
-                onCheckedChange = actions.setAllowCleartext,
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AllowHttpChip(
+                    allowed = state.settings.allowCleartext,
+                    onToggle = {
+                        focusManager.clearFocus()
+                        actions.setAllowCleartext(it)
+                    },
+                )
+                RetryChip(
+                    policy = state.settings.retry,
+                    onClick = {
+                        focusManager.clearFocus()
+                        showRetry = true
+                    },
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
 
@@ -366,6 +377,17 @@ fun SettingsScreen(
             onConfirm = {
                 editingSampling = null
                 actions.setSampling(it)
+            },
+        )
+    }
+
+    if (showRetry) {
+        RetryDialog(
+            policy = state.settings.retry,
+            onDismiss = { showRetry = false },
+            onConfirm = {
+                showRetry = false
+                actions.setRetry(it)
             },
         )
     }

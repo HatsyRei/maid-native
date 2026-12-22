@@ -16,6 +16,7 @@ import com.hatsyrei.maidnative.domain.tree.MessageNode
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.sse.EventSource
@@ -32,13 +33,26 @@ import kotlin.math.roundToLong
 /**
  * The endpoint refused a request; [code] is null when no response said why.
  * [detail] is the reason its body gave, as worded, when it gave a readable one.
+ * [retryAfterMs] is how long the server asked to be left alone, if it said.
  */
 class HttpStatusException(
     val code: Int?,
     val detail: String? = null,
+    val retryAfterMs: Long? = null,
 ) : IOException(if (code != null) "HTTP $code" else "Request failed") {
     companion object {
         private const val MAX_DETAIL = 500
+
+        /**
+         * `retry-after-ms` is OpenAI's; `Retry-After` is standard and holds
+         * either seconds or an HTTP date.
+         */
+        fun retryAfterOf(headers: Headers, now: Long = System.currentTimeMillis()): Long? {
+            headers["retry-after-ms"]?.trim()?.toDoubleOrNull()?.let { return it.toLong() }
+            val value = headers["Retry-After"]?.trim() ?: return null
+            value.toDoubleOrNull()?.let { return (it * 1000).toLong() }
+            return headers.getDate("Retry-After")?.let { it.time - now }
+        }
 
         /**
          * The message in an error body. There is no standard shape: OpenAI-style
@@ -329,7 +343,13 @@ class OpenAiClient {
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: okhttp3.Response?) {
                 // The body is still open here.
-                close(t ?: HttpStatusException(response?.code, response?.let { HttpStatusException.detailOf(errorBody(it)) }))
+                close(
+                    t ?: HttpStatusException(
+                        response?.code,
+                        response?.let { HttpStatusException.detailOf(errorBody(it)) },
+                        response?.let { HttpStatusException.retryAfterOf(it.headers) },
+                    ),
+                )
             }
         }
 

@@ -129,6 +129,9 @@ data class StreamingText(
     val calls: ToolCalls = emptyMap(),
     /** Ids of the calls waiting for the user's approval. */
     val awaiting: Set<String> = emptySet(),
+    /** Which of [retries] the request in flight is waiting on; 0 when it is not retrying. */
+    val retry: Int = 0,
+    val retries: Int = 0,
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
@@ -801,7 +804,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         titler.cancel()
         val s = _state.value.settings
         _state.update { it.copy(busy = true, error = null, streamingId = responseId) }
-        _streaming.value = StreamingText(responseId)
+        _streaming.value = StreamingText(responseId, retries = s.retry.retries)
         persist()
         val thread = MessageTree.getConversation(_state.value.mappings, rootId)
         // A card is written from the thread before it, with nothing but the ask.
@@ -849,6 +852,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Sent at the same moment, the reply usually got there first and the
             // title then waited out the whole reply on a single-slot server.
             after = titleSent,
+            retry = s.retry,
             onUpdate = { update ->
                 // A reply waiting on the user holds no socket, so it needs no service;
                 // approving happens in the app, which may then start it again.
@@ -866,6 +870,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             reasoning = update.reasoning ?: live.reasoning,
                             calls = update.calls ?: live.calls,
                             awaiting = update.awaiting ?: live.awaiting,
+                            retry = update.retry ?: live.retry,
                         )
                     }
                 }

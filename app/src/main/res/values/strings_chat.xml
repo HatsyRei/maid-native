@@ -10,6 +10,7 @@
 
     <string name="chat_message_placeholder">Message</string>
     <string name="chat_send">Send</string>
+    <string name="chat_retrying">Retrying (%1$d/%2$d)…</string>
     <string name="chat_add_attachment">Add attachment</string>
     <string name="chat_attach_image">Image</string>
     <string name="chat_attach_audio">Audio</string>

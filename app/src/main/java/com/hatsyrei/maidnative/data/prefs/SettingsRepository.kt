@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hatsyrei.maidnative.data.remote.EndpointScanner
 import com.hatsyrei.maidnative.data.remote.Endpoints
+import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.PromptPreset
@@ -57,6 +58,11 @@ class SettingsRepository(private val context: Context) {
          * network; local servers need it turned on deliberately.
          */
         val allowCleartext: Boolean = false,
+        /**
+         * How chat requests the endpoint failed before accepting are sent again.
+         * Off by default so a misconfigured endpoint says so at once.
+         */
+        val retry: Retry.Policy = Retry.Policy(),
         val model: String = "",
         val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
         /**
@@ -144,6 +150,12 @@ class SettingsRepository(private val context: Context) {
             apiKey = apiKey ?: "",
             apiKeyUnreadable = apiKey == null,
             allowCleartext = prefs[KEY_ALLOW_CLEARTEXT] ?: false,
+            retry = Retry.Policy(
+                retries = prefs[KEY_RETRIES] ?: 0,
+                firstWaitMs = prefs[KEY_RETRY_FIRST_WAIT],
+                maxWaitMs = prefs[KEY_RETRY_MAX_WAIT],
+                fixed = prefs[KEY_RETRY_FIXED] ?: false,
+            ).normalized(),
             model = prefs[KEY_MODEL] ?: "",
             systemPrompt = prefs[KEY_SYSTEM_PROMPT]?.takeIf { it.isNotBlank() } ?: DEFAULT_SYSTEM_PROMPT,
             reasoning = prefs[KEY_REASONING] ?: true,
@@ -344,6 +356,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAllowCleartext(enabled: Boolean) {
         context.dataStore.edit { it[KEY_ALLOW_CLEARTEXT] = enabled }
+    }
+
+    /** A wait left at its default is removed rather than stored, so a better default reaches it. */
+    suspend fun setRetry(policy: Retry.Policy) {
+        val p = policy.normalized()
+        context.dataStore.edit {
+            it[KEY_RETRIES] = p.retries
+            if (p.firstWaitMs == null) it.remove(KEY_RETRY_FIRST_WAIT) else it[KEY_RETRY_FIRST_WAIT] = p.firstWaitMs
+            if (p.maxWaitMs == null) it.remove(KEY_RETRY_MAX_WAIT) else it[KEY_RETRY_MAX_WAIT] = p.maxWaitMs
+            it[KEY_RETRY_FIXED] = p.fixed
+        }
     }
 
     suspend fun setAccentColor(argb: Int) {
@@ -621,6 +644,10 @@ class SettingsRepository(private val context: Context) {
         private val KEY_API_KEY = stringPreferencesKey("open-ai-api-key")
         private val KEY_API_KEY_ORIGIN = stringPreferencesKey("open-ai-api-key-origin")
         private val KEY_ALLOW_CLEARTEXT = booleanPreferencesKey("allow-cleartext-endpoints")
+        private val KEY_RETRIES = intPreferencesKey("request-retries")
+        private val KEY_RETRY_FIRST_WAIT = longPreferencesKey("retry-first-wait-ms")
+        private val KEY_RETRY_MAX_WAIT = longPreferencesKey("retry-max-wait-ms")
+        private val KEY_RETRY_FIXED = booleanPreferencesKey("retry-fixed-interval")
         private val KEY_MODEL = stringPreferencesKey("open-ai-model")
         private val KEY_SYSTEM_PROMPT = stringPreferencesKey("system-prompt")
         private val KEY_REASONING = booleanPreferencesKey("reasoning-enabled")

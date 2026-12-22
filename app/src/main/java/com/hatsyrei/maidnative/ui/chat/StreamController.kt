@@ -2,6 +2,7 @@ package com.hatsyrei.maidnative.ui.chat
 
 import android.os.SystemClock
 import com.hatsyrei.maidnative.data.remote.OpenAiClient
+import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.domain.Reasoning
 import com.hatsyrei.maidnative.domain.TurnStats
 import com.hatsyrei.maidnative.domain.tools.Tool
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One publish tick. A null field did not change since the last tick, so the
@@ -34,6 +36,8 @@ internal class StreamUpdate(
     val calls: ToolCalls?,
     /** Ids of the calls waiting for the user's approval. */
     val awaiting: Set<String>?,
+    /** Which retry the request in flight is waiting on, or 0 once one is accepted. */
+    val retry: Int? = null,
 )
 
 /**
@@ -75,6 +79,10 @@ internal class StreamController(
     private var gatesVersion = 0
     private var publishedGatesVersion = 0
     private var signal: Channel<Unit>? = null
+
+    // Which retry of the request in flight is under way; 0 when none is.
+    private var retry = 0
+    private var publishedRetry = 0
 
     // Where the request in flight started writing into [content].
     private var roundStart = 0
@@ -118,6 +126,11 @@ internal class StreamController(
          * request sent just before reaches a single-slot server first.
          */
         after: Deferred<Unit>? = null,
+        /**
+         * How a request the endpoint failed before accepting is sent again. One
+         * that fails mid-reply is not: the text so far stands.
+         */
+        retry: Retry.Policy = Retry.Policy(),
         onUpdate: (StreamUpdate) -> Unit,
         onError: (Throwable) -> Unit,
         onFinish: () -> Unit,
@@ -172,20 +185,34 @@ internal class StreamController(
                 // the throttled pump rather than once per chunk. IO also covers
                 // building the request, which reads and base64-encodes every
                 // attachment.
-                failure = withContext(Dispatchers.IO) {
-                    var caught: Throwable? = null
-                    client.streamChat(config, conversation, offered, pendingText, pendingCalls)
-                        // UNLIMITED rather than the default 64-slot buffer: the SSE
-                        // listener publishes with `trySend`, which silently drops a
-                        // chunk when the channel is full. Losing a token corrupts the
-                        // reply, and the buffer operator fuses with the callbackFlow's
-                        // own channel, so this just widens that one channel.
-                        .buffer(Channel.UNLIMITED)
-                        .catch { caught = it }
-                        .collect { chunk ->
-                            if (accept(chunk, gen)) pending.trySend(Unit)
-                        }
-                    caught
+                var attempt = 0
+                while (true) {
+                    val accepted = AtomicBoolean(false)
+                    failure = withContext(Dispatchers.IO) {
+                        var caught: Throwable? = null
+                        client.streamChat(config, conversation, offered, pendingText, pendingCalls, onAccepted = {
+                            accepted.set(true)
+                            if (setRetry(0, gen)) pending.trySend(Unit)
+                        })
+                            // UNLIMITED rather than the default 64-slot buffer: the SSE
+                            // listener publishes with `trySend`, which silently drops a
+                            // chunk when the channel is full. Losing a token corrupts the
+                            // reply, and the buffer operator fuses with the callbackFlow's
+                            // own channel, so this just widens that one channel.
+                            .buffer(Channel.UNLIMITED)
+                            .catch { caught = it }
+                            .collect { chunk ->
+                                if (accept(chunk, gen)) pending.trySend(Unit)
+                            }
+                        caught
+                    }
+                    val failed = failure ?: break
+                    if (accepted.get() || attempt >= retry.retries || !Retry.isRetryable(failed)) break
+                    attempt++
+                    if (setRetry(attempt, gen)) pending.trySend(Unit)
+                    delay(Retry.delayMs(attempt, failed, retry))
+                    // The time to the first token is the accepted request's, not the wait's.
+                    synchronized(lock) { startedAt = SystemClock.elapsedRealtime() }
                 }
                 if (failure != null) break
 
@@ -293,6 +320,8 @@ internal class StreamController(
         gatesVersion = 0
         publishedGatesVersion = 0
         signal = null
+        retry = 0
+        publishedRetry = 0
         roundStart = 0
         deltas.clear()
         reasoningBreak = false
@@ -302,6 +331,13 @@ internal class StreamController(
         firstTokenAt = 0L
         lastTokenAt = 0L
         stopped = false
+    }
+
+    /** False when nothing changed, or [gen] belongs to a superseded stream. */
+    private fun setRetry(value: Int, gen: Int): Boolean = synchronized(lock) {
+        if (gen != generation || retry == value) return false
+        retry = value
+        true
     }
 
     /** False when [gen] belongs to a superseded stream and the event was dropped. */
@@ -354,16 +390,19 @@ internal class StreamController(
         val reasoningChanged = reasoning.length != publishedReasoning
         val callsChanged = callsVersion != publishedCallsVersion
         val gatesChanged = gatesVersion != publishedGatesVersion
-        if (!contentChanged && !reasoningChanged && !callsChanged && !gatesChanged) return null
+        val retryChanged = retry != publishedRetry
+        if (!contentChanged && !reasoningChanged && !callsChanged && !gatesChanged && !retryChanged) return null
         publishedContent = content.length
         publishedReasoning = reasoning.length
         publishedCallsVersion = callsVersion
         publishedGatesVersion = gatesVersion
+        publishedRetry = retry
         return StreamUpdate(
             content = if (contentChanged) content.toString() else null,
             reasoning = if (reasoningChanged) reasoning.toString() else null,
             calls = if (callsChanged) calls.toMap() else null,
             awaiting = if (gatesChanged) gates.filterValues { !it.isCompleted }.keys.toSet() else null,
+            retry = if (retryChanged) retry else null,
         )
     }
 

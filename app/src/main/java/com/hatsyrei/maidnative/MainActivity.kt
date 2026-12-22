@@ -137,6 +137,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             setBaseURL = settings::setBaseURL,
             setApiKey = settings::setApiKey,
             setAllowCleartext = settings::setAllowCleartext,
+            setRetry = settings::setRetry,
             setModel = settings::setModel,
             refreshModels = viewModel::refreshModels,
             setReasoning = settings::setReasoning,

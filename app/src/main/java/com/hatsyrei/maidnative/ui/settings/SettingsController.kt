@@ -9,6 +9,7 @@ import com.hatsyrei.maidnative.data.prefs.SettingsRepository
 import com.hatsyrei.maidnative.data.remote.EndpointScanner
 import com.hatsyrei.maidnative.data.remote.Endpoints
 import com.hatsyrei.maidnative.data.remote.McpClient
+import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.PromptPreset
@@ -102,6 +103,8 @@ internal class SettingsController(
     /** The settings collector refetches (or blocks) the models once the write lands. */
     fun setAllowCleartext(enabled: Boolean) =
         scope.launch { repo.setAllowCleartext(enabled) }
+
+    fun setRetry(policy: Retry.Policy) = scope.launch { repo.setRetry(policy) }
 
     fun setModel(value: String) = scope.launch { repo.setModel(value) }
     fun setReasoning(enabled: Boolean) = scope.launch { repo.setReasoning(enabled) }

@@ -143,48 +143,68 @@ private fun SamplingRow(
     var parked by remember { mutableFloatStateOf(value ?: param.fallback) }
     val current = value ?: parked
 
+    OverrideRow(
+        title = stringResource(samplingLabel(param)),
+        summary = stringResource(samplingSummary(param)),
+        enabled = enabled,
+        pill = if (enabled) param.format(current) else stringResource(R.string.sampling_auto),
+        onToggle = { on -> onChange(if (on) parked else null) },
+    ) {
+        SlimSlider(
+            value = current,
+            onValueChange = {
+                parked = it
+                onChange(it)
+            },
+            valueRange = param.min..param.max,
+        )
+    }
+}
+
+/**
+ * A setting that is off until the user takes it over: tapping the row toggles
+ * it, [pill] says what applies, and [content] (a slider, usually) shows only
+ * while it is on.
+ */
+@Composable
+internal fun OverrideRow(
+    title: String,
+    summary: String,
+    enabled: Boolean,
+    pill: String,
+    onToggle: (Boolean) -> Unit,
+    content: (@Composable () -> Unit)? = null,
+) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .toggleable(
-                    value = enabled,
-                    role = Role.Switch,
-                    onValueChange = { on -> onChange(if (on) parked else null) },
-                ),
+                .toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(samplingLabel(param)), style = MaterialTheme.typography.bodyLarge)
+                Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    stringResource(samplingSummary(param)),
+                    summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            ValuePill(
-                text = if (enabled) param.format(current) else stringResource(R.string.sampling_auto),
-                active = enabled,
-            )
+            ValuePill(text = pill, active = enabled)
         }
 
-        AnimatedVisibility(
-            visible = enabled,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            SlimSlider(
-                value = current,
-                onValueChange = {
-                    parked = it
-                    onChange(it)
-                },
-                valueRange = param.min..param.max,
-            )
+        if (content != null) {
+            AnimatedVisibility(
+                visible = enabled,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                content()
+            }
         }
     }
 }

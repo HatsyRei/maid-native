@@ -425,8 +425,9 @@ internal fun MessageItem(
             // Placeholder shown only on the newest assistant bubble while waiting
             // on the endpoint / first tokens. Gated on `busy` so it clears if the
             // stream ends or errors before any tokens arrive.
+            val retrying = live?.takeIf { it.retry > 0 }
             Text(
-                text = "…",
+                text = if (retrying != null) stringResource(R.string.chat_retrying, retrying.retry, retrying.retries) else "…",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
