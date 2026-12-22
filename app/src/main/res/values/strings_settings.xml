@@ -23,7 +23,13 @@
     <string name="settings_no_models">No models loaded. Tap the scan button or refresh to fetch /models.</string>
     <string name="settings_refresh_models">Refresh models</string>
     <string name="settings_thinking">Thinking</string>
-    <string name="settings_thinking_summary">Asks the endpoint to enable or disable the model\'s reasoning trace. Endpoints that don\'t support the request ignore it.</string>
+    <string name="settings_thinking_summary">How hard the model thinks</string>
+    <string name="thinking_off">Off</string>
+    <string name="advanced_title">Advanced</string>
+    <string name="thinking_levels_help">Slider levels, lowest first. Each is sent as reasoning_effort, as typed.</string>
+    <string name="thinking_add_level">Add level</string>
+    <string name="thinking_remove_level">Remove level</string>
+    <string name="thinking_reset_levels">Reset</string>
 
     <!-- Chat section -->
     <string name="settings_chat">Chat</string>

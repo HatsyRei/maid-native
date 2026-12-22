@@ -20,6 +20,7 @@ import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.Sampling
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.Mcp
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.SearchEngine
@@ -66,12 +67,15 @@ class SettingsRepository(private val context: Context) {
         val model: String = "",
         val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
         /**
-         * Whether the model may think. Sent as
+         * Whether the model may think, and how hard. On/off is sent as
          * `chat_template_kwargs.enable_thinking` so a server whose default is
          * "off" (a `--reasoning off` flag, or a models.ini entry) still honours
          * the choice; endpoints that reject the argument fall back silently.
+         * A level is sent as `reasoning_effort`. Global, not per model.
          */
-        val reasoning: Boolean = true,
+        val thinking: Thinking = Thinking(),
+        /** What the Thinking menu offers besides Off and On; each is sent as typed. */
+        val thinkingLevels: List<String> = Thinking.DEFAULT_LEVELS,
         /**
          * Sampling fields the user has taken over. Empty by default, and an
          * absent field is left out of the request entirely so the endpoint (and
@@ -145,6 +149,7 @@ class SettingsRepository(private val context: Context) {
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
         val baseURL = prefs[KEY_BASE_URL] ?: DEFAULT_BASE_URL
         val apiKey = decodeApiKey(prefs[KEY_API_KEY] ?: "")
+        val thinkingLevels = Thinking.decodeLevels(prefs[KEY_THINKING_LEVELS])
         Settings(
             baseURL = baseURL,
             apiKey = apiKey ?: "",
@@ -158,7 +163,8 @@ class SettingsRepository(private val context: Context) {
             ).normalized(),
             model = prefs[KEY_MODEL] ?: "",
             systemPrompt = prefs[KEY_SYSTEM_PROMPT]?.takeIf { it.isNotBlank() } ?: DEFAULT_SYSTEM_PROMPT,
-            reasoning = prefs[KEY_REASONING] ?: true,
+            thinking = Thinking.resolve(prefs[KEY_REASONING] ?: true, prefs[KEY_THINKING_EFFORT], thinkingLevels),
+            thinkingLevels = thinkingLevels,
             sampling = Sampling.decode(prefs[KEY_SAMPLING]),
             enabledTools = prefs[KEY_ENABLED_TOOLS] ?: emptySet(),
             askTools = prefs[KEY_ASK_TOOLS] ?: emptySet(),
@@ -305,8 +311,25 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setReasoning(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_REASONING] = enabled }
+    suspend fun setThinking(value: Thinking) {
+        context.dataStore.edit {
+            it[KEY_REASONING] = value.enabled
+            val effort = value.effort?.takeIf { value.enabled }
+            if (effort == null) it.remove(KEY_THINKING_EFFORT) else it[KEY_THINKING_EFFORT] = effort
+        }
+    }
+
+    /** The defaults are not stored, so a better default reaches them; a removed level stops being sent. */
+    suspend fun setThinkingLevels(levels: List<String>) {
+        val clean = Thinking.clean(levels)
+        context.dataStore.edit {
+            if (clean == Thinking.DEFAULT_LEVELS) {
+                it.remove(KEY_THINKING_LEVELS)
+            } else {
+                it[KEY_THINKING_LEVELS] = Thinking.encodeLevels(clean)
+            }
+            if (it[KEY_THINKING_EFFORT] !in clean) it.remove(KEY_THINKING_EFFORT)
+        }
     }
 
     suspend fun setSampling(value: Sampling) {
@@ -651,6 +674,8 @@ class SettingsRepository(private val context: Context) {
         private val KEY_MODEL = stringPreferencesKey("open-ai-model")
         private val KEY_SYSTEM_PROMPT = stringPreferencesKey("system-prompt")
         private val KEY_REASONING = booleanPreferencesKey("reasoning-enabled")
+        private val KEY_THINKING_EFFORT = stringPreferencesKey("thinking-effort")
+        private val KEY_THINKING_LEVELS = stringPreferencesKey("thinking-levels")
         private val KEY_SAMPLING = stringPreferencesKey("sampling")
         private val KEY_ENABLED_TOOLS = stringSetPreferencesKey("enabled-tools")
         private val KEY_ASK_TOOLS = stringSetPreferencesKey("ask-tools")

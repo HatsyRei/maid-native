@@ -5,6 +5,7 @@ import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Reasoning
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.Support
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.TurnStats
 import com.hatsyrei.maidnative.domain.tools.Tool
 import com.hatsyrei.maidnative.domain.tools.ToolCall
@@ -124,7 +125,7 @@ class OpenAiClient {
         val apiKey: String,
         val model: String,
         /** Requested thinking mode, forced on the server rather than left to the chat template. */
-        val reasoning: Boolean = true,
+        val thinking: Thinking = Thinking(),
         /** Sampling fields the user has taken over; the rest are left out of the request. */
         val sampling: Sampling = Sampling(),
     )
@@ -479,9 +480,14 @@ class OpenAiClient {
         if (thinkingControl) {
             payload.put(
                 "chat_template_kwargs",
-                JSONObject().put("enable_thinking", config.reasoning),
+                JSONObject().put("enable_thinking", config.thinking.enabled),
             )
         }
+        // A level is the user's own string, sent to any endpoint: picking one is
+        // the opt-in, and a server that rejects it says so in the error shown.
+        // On without a level leaves the effort to the endpoint, as before.
+        val effort = config.thinking.effort
+        if (config.thinking.enabled && effort != null) payload.put("reasoning_effort", effort)
         // Only the fields the user took over. Sending a value for the rest would
         // override both the server's own flags and the recommended sampling that
         // llama.cpp reads out of the model's metadata.

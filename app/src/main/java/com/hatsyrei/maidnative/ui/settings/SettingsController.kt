@@ -14,6 +14,7 @@ import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Sampling
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.McpException
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.McpToolInfo
@@ -107,7 +108,8 @@ internal class SettingsController(
     fun setRetry(policy: Retry.Policy) = scope.launch { repo.setRetry(policy) }
 
     fun setModel(value: String) = scope.launch { repo.setModel(value) }
-    fun setReasoning(enabled: Boolean) = scope.launch { repo.setReasoning(enabled) }
+    fun setThinking(value: Thinking) = scope.launch { repo.setThinking(value) }
+    fun setThinkingLevels(levels: List<String>) = scope.launch { repo.setThinkingLevels(levels) }
     fun setSampling(value: Sampling) = scope.launch { repo.setSampling(value) }
     fun setToolPolicies(policies: Map<String, ToolPolicy>) =
         scope.launch { repo.setToolPolicies(policies) }

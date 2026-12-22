@@ -89,6 +89,7 @@ fun SettingsScreen(
     var showTools by remember { mutableStateOf(false) }
     var showMcp by remember { mutableStateOf(false) }
     var showRetry by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<EndpointPreset?>(null) }
     var savingNew by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<EndpointPreset?>(null) }
@@ -291,11 +292,17 @@ fun SettingsScreen(
                 )
             }
 
-            SwitchRow(
-                title = stringResource(R.string.settings_thinking),
-                summary = stringResource(R.string.settings_thinking_summary),
-                checked = state.settings.reasoning,
-                onCheckedChange = actions.setReasoning,
+            ThinkingRow(
+                thinking = state.settings.thinking,
+                levels = state.settings.thinkingLevels,
+                onSelect = {
+                    focusManager.clearFocus()
+                    actions.setThinking(it)
+                },
+                onAdvanced = {
+                    focusManager.clearFocus()
+                    showAdvanced = true
+                },
             )
 
             Spacer(Modifier.height(8.dp))
@@ -388,6 +395,17 @@ fun SettingsScreen(
             onConfirm = {
                 showRetry = false
                 actions.setRetry(it)
+            },
+        )
+    }
+
+    if (showAdvanced) {
+        AdvancedDialog(
+            levels = state.settings.thinkingLevels,
+            onDismiss = { showAdvanced = false },
+            onConfirm = {
+                showAdvanced = false
+                actions.setThinkingLevels(it)
             },
         )
     }

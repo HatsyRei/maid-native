@@ -6,6 +6,7 @@ import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
 import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Sampling
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.McpServer
 import com.hatsyrei.maidnative.domain.tools.McpToolInfo
 import com.hatsyrei.maidnative.domain.tools.SearchEngine
@@ -24,7 +25,8 @@ class SettingsActions(
     val setRetry: (Retry.Policy) -> Unit,
     val setModel: (String) -> Unit,
     val refreshModels: () -> Unit,
-    val setReasoning: (Boolean) -> Unit,
+    val setThinking: (Thinking) -> Unit,
+    val setThinkingLevels: (List<String>) -> Unit,
     val setSampling: (Sampling) -> Unit,
     val setToolPolicies: (Map<String, ToolPolicy>) -> Unit,
     val setMcpServers: (List<McpServer>) -> Unit,

@@ -288,7 +288,7 @@ private fun ModelSearchField(
  * Centers the popup on the anchor just below it, kept [margin] inside the window's
  * edges; a pill near an edge therefore gets a menu flush with that margin.
  */
-private class BelowAnchorPositionProvider(
+internal class BelowAnchorPositionProvider(
     private val gap: Int,
     private val margin: Int,
 ) : PopupPositionProvider {

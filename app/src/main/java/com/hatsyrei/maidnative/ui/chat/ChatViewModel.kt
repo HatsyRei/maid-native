@@ -836,7 +836,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         GenerationService.start(getApplication())
-        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.reasoning, s.sampling)
+        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.thinking, s.sampling)
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }
         // Ahead of the reply, so a single-slot server reads the shared thread once, for both.

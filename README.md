@@ -38,7 +38,7 @@ Click any screenshot to view it full size.</sub>
 - Streaming replies with Markdown rendering
 - Branching conversations — edit or regenerate any message and flip between versions
 - Image, audio and text attachments (for models that support them)
-- Collapsible reasoning, with a toggle to turn model thinking on or off
+- Collapsible reasoning, with a Thinking slider: off, auto, or a reasoning effort level (`low` / `medium` / `high` by default, editable under Advanced)
 - Reply prefill — start the model's answer and let it continue
 - Optional automatic chat titles
 - Per-reply stats: tokens, speed and time to first token

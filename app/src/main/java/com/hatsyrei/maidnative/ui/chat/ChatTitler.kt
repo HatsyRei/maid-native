@@ -4,6 +4,7 @@ import com.hatsyrei.maidnative.data.remote.OpenAiClient
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
 import com.hatsyrei.maidnative.domain.Reasoning
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.Tool
 import com.hatsyrei.maidnative.domain.tree.Mappings
 import com.hatsyrei.maidnative.domain.tree.MessageNode
@@ -63,7 +64,7 @@ internal class ChatTitler(
     ): Deferred<Unit>? {
         if (!ChatTitles.untitled(mappings()[rootId])) return null
         // Thinking is turned off, as it would only delay a few words.
-        val titleConfig = config.copy(reasoning = false)
+        val titleConfig = config.copy(thinking = Thinking.OFF)
         val sent = CompletableDeferred<Unit>()
         job = scope.launch {
             val asked = ChatTitles.request(conversation.takeWhile { it.id != responseId })
