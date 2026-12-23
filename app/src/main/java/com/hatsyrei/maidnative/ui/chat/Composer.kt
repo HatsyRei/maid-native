@@ -23,9 +23,11 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,13 +46,16 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,6 +96,7 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.TextFiles
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.ui.icons.AddIcon
 import com.hatsyrei.maidnative.ui.icons.ArrowUpwardIcon
@@ -158,6 +164,10 @@ internal fun Composer(
     onPrefill: (String) -> Unit = {},
     canWriteCompaction: Boolean = false,
     onWriteCompaction: () -> Unit = {},
+    thinking: Thinking? = null,
+    globalThinking: Thinking = Thinking(),
+    thinkingLevels: List<String> = emptyList(),
+    onThinking: (Thinking?) -> Unit = {},
     nameplate: Painter? = LocalNameplate.current,
 ) {
     val input = rememberTextFieldState()
@@ -252,6 +262,10 @@ internal fun Composer(
                     onPrefill = { editingPrefill = true },
                     canWriteCompaction = canWriteCompaction,
                     onWriteCompaction = onWriteCompaction,
+                    thinking = thinking,
+                    globalThinking = globalThinking,
+                    thinkingLevels = thinkingLevels,
+                    onThinking = onThinking,
                 )
                 BasicTextField(
                     state = input,
@@ -388,6 +402,9 @@ private fun rememberImageReceiver(
  * are inlined as prompt text and need no modality at all. Linked files are
  * not copied: the model reaches them through tools, reading and editing the
  * user's own file for the rest of the thread.
+ *
+ * Thinking opens a second page in the same popup: Default follows the global
+ * setting, anything else is this chat's own and stays put when that changes.
  */
 @Composable
 private fun AttachButton(
@@ -400,8 +417,13 @@ private fun AttachButton(
     onPrefill: () -> Unit,
     canWriteCompaction: Boolean,
     onWriteCompaction: () -> Unit,
+    thinking: Thinking?,
+    globalThinking: Thinking,
+    thinkingLevels: List<String>,
+    onThinking: (Thinking?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    var thinkingPage by remember { mutableStateOf(false) }
     // Opened over the keyboard, the menu must not take focus: the IME would
     // close and the menu would ride it down to the bottom of the screen.
     var overKeyboard by remember { mutableStateOf(false) }
@@ -440,6 +462,8 @@ private fun AttachButton(
                 // `pressedAt` is 0 for non-touch clicks, e.g. accessibility actions.
                 if (pressedAt == 0L || dismissedAt < pressedAt) {
                     overKeyboard = keyboardVisible
+                    // Reset on open, not close, so the closing menu fades out as it was.
+                    thinkingPage = false
                     open = true
                 }
             },
@@ -475,6 +499,19 @@ private fun AttachButton(
             modifier = Modifier.widthIn(min = 148.dp, max = 176.dp),
             focusable = !overKeyboard,
         ) {
+            if (thinkingPage) {
+                ThinkingPage(
+                    thinking = thinking,
+                    global = globalThinking,
+                    levels = thinkingLevels,
+                    onBack = { thinkingPage = false },
+                    onSelect = {
+                        open = false
+                        onThinking(it)
+                    },
+                )
+                return@MenuPopup
+            }
             MenuOption(
                 text = stringResource(R.string.chat_attach_image),
                 trailingIcon = { Icon(ImageIcon, contentDescription = null) },
@@ -540,8 +577,96 @@ private fun AttachButton(
                     onWriteCompaction()
                 },
             )
+            MenuOption(
+                text = stringResource(R.string.settings_thinking),
+                // Primary while the chat holds its own choice, muted while it follows the global one.
+                trailingIcon = {
+                    Text(
+                        text = thinkingLabel(thinking ?: globalThinking),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (thinking != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 72.dp),
+                    )
+                },
+                onClick = { thinkingPage = true },
+            )
         }
     }
+}
+
+@Composable
+private fun thinkingLabel(thinking: Thinking): String = when {
+    !thinking.enabled -> stringResource(R.string.thinking_off)
+    else -> thinking.effort ?: stringResource(R.string.sampling_auto)
+}
+
+/**
+ * The chat's Thinking choices: Default (the global setting, named so the user
+ * sees what it is), Off, Auto, then the global levels. A level the chat holds
+ * that the list no longer has is kept at the end, since it is still what is sent.
+ */
+@Composable
+private fun ColumnScope.ThinkingPage(
+    thinking: Thinking?,
+    global: Thinking,
+    levels: List<String>,
+    onBack: () -> Unit,
+    onSelect: (Thinking?) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = interaction, indication = null, onClick = onBack)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = stringResource(R.string.action_back),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.settings_thinking),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    val held = thinking?.effort?.takeIf { it !in levels }
+    val choices: List<Thinking> = listOf(Thinking.OFF, Thinking()) +
+        (levels + listOfNotNull(held)).map { Thinking(effort = it) }
+    // Capped so a long level list scrolls rather than running off the screen.
+    Column(
+        modifier = Modifier
+            .heightIn(max = 320.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        ThinkingChoice(
+            text = stringResource(R.string.chat_thinking_default, thinkingLabel(global)),
+            selected = thinking == null,
+            onClick = { onSelect(null) },
+        )
+        choices.forEach { choice ->
+            ThinkingChoice(
+                text = thinkingLabel(choice),
+                selected = thinking == choice,
+                onClick = { onSelect(choice) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThinkingChoice(text: String, selected: Boolean, onClick: () -> Unit) {
+    MenuOption(
+        text = text,
+        textColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        onClick = onClick,
+    )
 }
 
 @Composable

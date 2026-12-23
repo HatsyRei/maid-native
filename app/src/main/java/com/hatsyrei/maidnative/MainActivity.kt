@@ -111,6 +111,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             compact = viewModel::compact,
             writeCompaction = viewModel::writeCompaction,
             setContextSize = viewModel::setContextSize,
+            setChatThinking = viewModel::setChatThinking,
             dismissError = viewModel::dismissError,
             dismissContextWarning = viewModel::dismissContextWarning,
             deleteMessage = viewModel::deleteMessage,

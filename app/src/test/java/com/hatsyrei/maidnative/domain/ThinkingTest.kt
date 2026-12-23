@@ -25,6 +25,19 @@ class ThinkingTest {
         assertEquals(Thinking.OFF, Thinking.resolve(false, "max", listOf("max")))
     }
 
+    private fun root(thinking: Thinking?) =
+        MessageNode("r", "system", "", "r", metadata = ChatThinking.writeInto(thinking, mapOf("title" to "t")))
+
+    @Test
+    fun `a chat's own thinking round-trips on its root, and none follows the global setting`() {
+        val global = Thinking(effort = "high")
+        listOf(Thinking.OFF, Thinking(), Thinking(effort = "xhigh")).forEach {
+            assertEquals(it, ChatThinking.effective(root(it), global))
+        }
+        assertEquals(global, ChatThinking.effective(root(null), global))
+        assertEquals(mapOf("title" to "t"), root(null).metadata)
+    }
+
     private fun body(thinking: Thinking, thinkingControl: Boolean): JSONObject {
         val config = OpenAiClient.Config("http://localhost:8080/v1", "", "m", thinking)
         val body = OpenAiClient().buildBody(

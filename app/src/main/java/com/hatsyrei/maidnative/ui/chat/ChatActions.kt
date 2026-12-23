@@ -3,6 +3,7 @@ package com.hatsyrei.maidnative.ui.chat
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import com.hatsyrei.maidnative.domain.Attachment
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
 
@@ -38,6 +39,8 @@ class ChatActions(
     val writeCompaction: (String) -> Unit,
     /** Sets a chat's context size in tokens; null clears it. */
     val setContextSize: (rootId: String, size: Int?) -> Unit,
+    /** Sets the active chat's own Thinking; null makes it follow the global setting. */
+    val setChatThinking: (Thinking?) -> Unit,
     val dismissError: () -> Unit,
     /** Hides a chat's context warning until it reaches a level above the one given. */
     val dismissContextWarning: (rootId: String, level: Int) -> Unit,

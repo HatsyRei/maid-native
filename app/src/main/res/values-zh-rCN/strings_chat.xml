@@ -24,6 +24,7 @@
     <string name="chat_write_compaction">手动编写压缩</string>
     <string name="chat_compaction">上下文压缩</string>
     <string name="chat_compaction_description">仅系统提示词、此卡片及其后的消息会发送给模型。</string>
+    <string name="chat_thinking_default">默认（%1$s）</string>
     <string name="context_warning_near">上下文即将用尽：%1$s / %2$s Token</string>
     <string name="context_warning_full">上下文已满：%1$s / %2$s Token</string>
     <string name="chat_remove_item">移除 %1$s</string>

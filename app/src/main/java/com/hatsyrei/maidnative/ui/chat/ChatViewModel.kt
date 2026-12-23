@@ -18,12 +18,14 @@ import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
 import com.hatsyrei.maidnative.domain.Attachment
+import com.hatsyrei.maidnative.domain.ChatThinking
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
 import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
+import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.Reasoning
 import com.hatsyrei.maidnative.domain.tools.FileTools
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
@@ -406,6 +408,31 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value.mappings
         if (rootId !in current) return
         val next = MessageTree.updateContent(current, rootId, { it }, { m -> ContextLimit.writeInto(size, m) })
+        if (next === current) return
+        _state.update { it.copy(mappings = next) }
+        persist()
+    }
+
+    /**
+     * Set the active chat's own Thinking; null hands it back to the global
+     * setting. Like [setSystemPrompt], a chat not yet started gets its root here.
+     */
+    fun setChatThinking(thinking: Thinking?) {
+        val rootId = _state.value.root
+        if (rootId == null) {
+            if (thinking == null) return
+            val id = UUID.randomUUID().toString()
+            _state.update { s ->
+                val seeded = addSystemRoot(s.mappings, id)
+                val next = MessageTree.updateContent(seeded, id, { it }, { m -> ChatThinking.writeInto(thinking, m) })
+                s.copy(mappings = next, root = id)
+            }
+            persist()
+            return
+        }
+        val current = _state.value.mappings
+        if (rootId !in current) return
+        val next = MessageTree.updateContent(current, rootId, { it }, { m -> ChatThinking.writeInto(thinking, m) })
         if (next === current) return
         _state.update { it.copy(mappings = next) }
         persist()
@@ -843,7 +870,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         GenerationService.start(getApplication())
-        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.thinking, s.sampling, s.replayReasoning)
+        val thinking = ChatThinking.effective(_state.value.mappings[rootId], s.thinking)
+        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, thinking, s.sampling, s.replayReasoning)
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }
         // Ahead of the reply, so a single-slot server reads the shared thread once, for both.

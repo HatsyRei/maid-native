@@ -54,6 +54,7 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.ChatStats
+import com.hatsyrei.maidnative.domain.ChatThinking
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.Prefill
 import com.hatsyrei.maidnative.domain.PromptPreset
@@ -648,6 +649,10 @@ private fun ChatScaffold(
                 onPrefill = actions.setPrefill,
                 canWriteCompaction = !state.busy && Compaction.canFollow(thread),
                 onWriteCompaction = { onDialog(ChatDialog.WriteCompaction) },
+                thinking = ChatThinking.of(thread.firstOrNull()),
+                globalThinking = state.settings.thinking,
+                thinkingLevels = state.settings.thinkingLevels,
+                onThinking = actions.setChatThinking,
             )
         }
     }
