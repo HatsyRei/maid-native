@@ -80,6 +80,7 @@ object Reasoning {
         RegexOption.IGNORE_CASE,
     )
 
+    /** The reply with every block's trace pulled out and joined; null for a side that is empty. */
     fun split(raw: String): Pair<String?, String?> {
         // Two gates before the copying path below, because `split` runs on every
         // settled assistant bubble as it is composed. Neither allocates:
@@ -93,45 +94,92 @@ object Reasoning {
 
         val content = StringBuilder()
         val reasoning = StringBuilder()
+        for (block in blocks(raw)) {
+            when (block) {
+                is Block.Reply -> content.append(block.text)
+                is Block.Thought -> {
+                    if (reasoning.isNotEmpty()) reasoning.append("\n\n")
+                    reasoning.append(block.text)
+                }
+            }
+        }
+        val display = content.toString().trim()
+        val thought = reasoning.toString().trim()
+        return display.ifEmpty { null } to thought.ifEmpty { null }
+    }
+
+    /** One stretch of a stored reply, in the order it was written. */
+    sealed interface Block {
+        val text: String
+
+        data class Reply(override val text: String) : Block
+
+        data class Thought(override val text: String) : Block
+    }
+
+    /**
+     * [raw] cut into reply and trace stretches in order, untrimmed, so a reply
+     * that thought again between tool calls keeps each trace where it ran.
+     * Empty stretches are left out; a trailing half-arrived tag is dropped.
+     */
+    fun blocks(raw: String): List<Block> {
+        if (raw.indexOf('<') < 0 || !TAG.containsMatchIn(raw)) {
+            val text = stripPartialTag(raw)
+            return if (text.isEmpty()) emptyList() else listOf(Block.Reply(text))
+        }
+
+        val out = ArrayList<Block>()
+        val current = StringBuilder()
         var index = 0
         var inReasoning = false
         var closedOnce = false
 
+        fun flush() {
+            if (current.isNotEmpty()) {
+                out += if (inReasoning) Block.Thought(current.toString()) else Block.Reply(current.toString())
+            }
+            current.setLength(0)
+        }
+
         while (true) {
             val match = TAG.find(raw, index) ?: break
-            val text = raw.substring(index, match.range.first)
-            (if (inReasoning) reasoning else content).append(text)
+            current.append(raw, index, match.range.first)
             index = match.range.last + 1
 
             if (match.groupValues[1] == "/") {
                 when {
                     inReasoning -> {
+                        flush()
                         inReasoning = false
                         closedOnce = true
                     }
                     // Orphan close with nothing opened yet: the chat template
                     // supplied the opening tag, so everything so far was thought.
-                    !closedOnce && reasoning.isEmpty() -> {
-                        reasoning.append(content)
-                        content.setLength(0)
+                    !closedOnce && out.none { it is Block.Thought } -> {
+                        flush()
+                        val thought = out.joinToString("") { it.text }
+                        out.clear()
+                        if (thought.isNotEmpty()) out += Block.Thought(thought)
                         closedOnce = true
                     }
                     // Stray close after a complete block: drop the tag only.
                     else -> Unit
                 }
             } else if (!inReasoning) {
-                // Separate consecutive blocks; a nested/repeated open inside an
-                // already-open block is dropped.
-                if (reasoning.isNotEmpty()) reasoning.append("\n\n")
+                flush()
                 inReasoning = true
             }
+            // A nested/repeated open inside an already-open block is dropped.
         }
 
-        (if (inReasoning) reasoning else content).append(raw, index, raw.length)
-
-        val display = stripPartialTag(content.toString()).trim()
-        val thought = reasoning.toString().trim()
-        return display.ifEmpty { null } to thought.ifEmpty { null }
+        current.append(raw, index, raw.length)
+        if (!inReasoning) {
+            val text = stripPartialTag(current.toString())
+            current.setLength(0)
+            current.append(text)
+        }
+        flush()
+        return out
     }
 
     /**

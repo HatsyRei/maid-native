@@ -67,6 +67,7 @@ import kotlin.math.roundToInt
 internal fun ThinkingRow(
     thinking: Thinking,
     levels: List<String>,
+    replayReasoning: Boolean,
     onSelect: (Thinking) -> Unit,
     onAdvanced: () -> Unit,
 ) {
@@ -102,15 +103,14 @@ internal fun ThinkingRow(
                     steps = levels.size - 1,
                 )
             }
-            AdvancedChip(levels = levels, onClick = onAdvanced)
+            AdvancedChip(active = levels != Thinking.DEFAULT_LEVELS || replayReasoning, onClick = onAdvanced)
         }
     }
 }
 
-/** Opens the thinking levels; filled while they differ from the defaults, like the sampling chips. */
+/** Opens the thinking options; filled while they differ from the defaults, like the sampling chips. */
 @Composable
-private fun AdvancedChip(levels: List<String>, onClick: () -> Unit) {
-    val active = levels != Thinking.DEFAULT_LEVELS
+private fun AdvancedChip(active: Boolean, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         label = { Text(stringResource(R.string.advanced_title)) },
@@ -137,11 +137,18 @@ private class LevelDraft(val id: Int, text: String, val focusOnAdd: Boolean = fa
  * The thinking levels as editable pills, in slider order; each is sent as
  * `reasoning_effort` exactly as typed. Blank and repeated pills are dropped on
  * save. The pills scroll within a capped height rather than growing the dialog.
+ * Below them, whether past thinking is sent back.
  */
 @Composable
-internal fun AdvancedDialog(levels: List<String>, onDismiss: () -> Unit, onConfirm: (List<String>) -> Unit) {
+internal fun AdvancedDialog(
+    levels: List<String>,
+    replayReasoning: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (levels: List<String>, replayReasoning: Boolean) -> Unit,
+) {
     var nextId by remember { mutableIntStateOf(levels.size) }
     val drafts = remember { mutableStateListOf(*levels.mapIndexed { i, level -> LevelDraft(i, level) }.toTypedArray()) }
+    var replay by remember { mutableStateOf(replayReasoning) }
 
     AppDialog(
         onDismissRequest = onDismiss,
@@ -169,6 +176,12 @@ internal fun AdvancedDialog(levels: List<String>, onDismiss: () -> Unit, onConfi
                     }
                     AddPill(onClick = { drafts += LevelDraft(nextId++, "", focusOnAdd = true) })
                 }
+                SwitchRow(
+                    title = stringResource(R.string.thinking_replay),
+                    summary = stringResource(R.string.thinking_replay_summary),
+                    checked = replay,
+                    onCheckedChange = { replay = it },
+                )
             }
         },
         neutralButton = {
@@ -178,7 +191,7 @@ internal fun AdvancedDialog(levels: List<String>, onDismiss: () -> Unit, onConfi
             }) { Text(stringResource(R.string.thinking_reset_levels)) }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(Thinking.clean(drafts.map { it.text })) }) {
+            TextButton(onClick = { onConfirm(Thinking.clean(drafts.map { it.text }), replay) }) {
                 Text(stringResource(R.string.action_save))
             }
         },

@@ -128,6 +128,8 @@ class OpenAiClient {
         val thinking: Thinking = Thinking(),
         /** Sampling fields the user has taken over; the rest are left out of the request. */
         val sampling: Sampling = Sampling(),
+        /** Whether assistant turns carry their stored traces back as `reasoning_content`. */
+        val replayReasoning: Boolean = false,
     )
 
     data class ModelInfo(val id: String, val modalities: Modalities)
@@ -435,13 +437,14 @@ class OpenAiClient {
                 }
                 continue
             }
-            // Strip the reasoning trace from assistant turns. It is stored inline in
-            // the message so a single content field still round-trips through the
-            // tree and the database, but replaying it as assistant *content* burns
-            // context and invites the model to continue its own old thought.
-            val reply = Reasoning.split(m.content).first.orEmpty()
-            val answer = history.addCalls(reply, m.toolCalls())
-            history += Turn("assistant", answer)
+            // The trace is stored inline so a single content field round-trips
+            // through the tree and the database. Replayed as assistant *content*
+            // it would invite the model to continue its own old thought, so it
+            // is split out: dropped by default, or sent in its own field when
+            // the user asks, for models trained to read back their earlier
+            // thinking between tool calls.
+            val (answer, thought) = history.addCalls(m.content, m.toolCalls(), config.replayReasoning)
+            history += Turn("assistant", answer, reasoning = thought)
         }
 
         // Drop trailing empty assistant placeholder(s): sending
@@ -459,7 +462,7 @@ class OpenAiClient {
         // their markers). Sent as a trailing assistant turn, which llama.cpp and
         // similar backends continue rather than answer; streamed deltas then
         // carry only the continuation.
-        val prefix = history.addCalls(pendingText, pendingCalls)
+        val prefix = history.addCalls(pendingText, pendingCalls, config.replayReasoning).first
         if (prefix.isNotBlank()) history += Turn("assistant", prefix)
 
         val payload = JSONObject()
@@ -512,6 +515,7 @@ class OpenAiClient {
             turn.toolCallId?.let { body.json(",\"tool_call_id\":${JSONObject.quote(it)}") }
             body.json(",\"content\":")
             writeContent(body, turn)
+            if (turn.reasoning.isNotEmpty()) body.json(",\"reasoning_content\":${JSONObject.quote(turn.reasoning)}")
             if (turn.toolCalls.isNotEmpty()) {
                 body.json(",\"tool_calls\":").json(toolCallsJson(turn.toolCalls, extra = index > turnStart).toString())
             }
@@ -542,27 +546,36 @@ class OpenAiClient {
         val attachments: List<Attachment> = emptyList(),
         val toolCalls: List<ToolCall> = emptyList(),
         val toolCallId: String? = null,
+        /** The trace behind an assistant turn, empty unless replay is on. */
+        val reasoning: String = "",
     )
 
     /**
      * Adds each run of calls in [text] as an assistant turn carrying them, led by
      * the text before it, then one tool turn per result. Returns the text after
-     * the last run: the answer, which the caller adds as it sees fit.
+     * the last run (the answer, which the caller adds as it sees fit) and, when
+     * [replay] is set, the trace thought since; each run carries its own.
      */
-    private fun MutableList<Turn>.addCalls(text: String, calls: ToolCalls): String {
-        if (calls.isEmpty()) return text
+    private fun MutableList<Turn>.addCalls(text: String, calls: ToolCalls, replay: Boolean): Pair<String, String> {
         var pending = ""
+        val thought = StringBuilder()
         for (segment in ToolText.parse(text, calls)) {
             when (segment) {
-                is ToolText.Segment.Text -> pending = segment.text
+                // Only a trace can part two texts; the reply reads on across it.
+                is ToolText.Segment.Text -> pending = if (pending.isEmpty()) segment.text else pending + "\n\n" + segment.text
+                is ToolText.Segment.Thought -> if (replay) {
+                    if (thought.isNotEmpty()) thought.append("\n\n")
+                    thought.append(segment.text)
+                }
                 is ToolText.Segment.Calls -> {
-                    add(Turn("assistant", pending, toolCalls = segment.calls))
+                    add(Turn("assistant", pending, toolCalls = segment.calls, reasoning = thought.toString()))
                     for (call in segment.calls) add(Turn("tool", call.result.orEmpty(), toolCallId = call.id))
                     pending = ""
+                    thought.setLength(0)
                 }
             }
         }
-        return pending
+        return pending to thought.toString()
     }
 
     private fun definition(tool: Tool): JSONObject = JSONObject()

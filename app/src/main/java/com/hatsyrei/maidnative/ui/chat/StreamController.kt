@@ -54,8 +54,10 @@ internal class StreamController(
     // quadratic over a response and was the largest single source of CPU work
     // and GC churn during generation.
     //
-    // The trace is kept in its own buffer for the same reason: classifying it
-    // once, as it arrives, avoids re-scanning the accumulated text every tick.
+    // The request in flight's trace is kept in its own buffer for the same
+    // reason: classifying it once, as it arrives, avoids re-scanning the
+    // accumulated text every tick. A request that ends in tool calls folds its
+    // trace into [content], so earlier traces sit where they were thought.
     private val content = StringBuilder()
     private val reasoning = StringBuilder()
 
@@ -89,9 +91,6 @@ internal class StreamController(
 
     // Tool calls of the request in flight, by the index the endpoint gave them.
     private val deltas = sortedMapOf<Int, PendingCall>()
-
-    // Set once a round ends, so the next round's trace starts on a new paragraph.
-    private var reasoningBreak = false
 
     // Whatever the server reported, plus the two durations we time ourselves.
     // `elapsedRealtime` rather than `currentTimeMillis`: it is monotonic, so an
@@ -262,6 +261,10 @@ internal class StreamController(
         }.map { call -> (calls.size + 1).toString().also { calls[it] = call } to call }
         deltas.clear()
         if (requested.isEmpty()) return emptyList()
+        thoughtBlock()?.let { content.insert(foldAt(), it) }
+        reasoning.setLength(0)
+        // Forces the emptied trace out even if it regrows to the old length by the next tick.
+        publishedReasoning = -1
         rounds++
         callsVersion++
         gates.clear()
@@ -271,9 +274,26 @@ internal class StreamController(
         if (content.isNotEmpty()) content.append("\n\n")
         requested.joinTo(content, "\n") { (key, _) -> ToolText.marker(key) }
         content.append("\n\n")
-        reasoningBreak = reasoning.isNotEmpty()
         requested
     }
+
+    /**
+     * This request's trace as a stored block, or null when it thought nothing.
+     * Each request keeps its own, so a reply that thinks again after a tool
+     * call shows (and stores) a second trace there instead of growing the first.
+     */
+    private fun thoughtBlock(): String? {
+        val thought = reasoning.toString().trim()
+        if (thought.isEmpty()) return null
+        return "<think>\n$thought\n</think>\n\n"
+    }
+
+    /**
+     * Where this request's trace goes: ahead of what the request wrote. The
+     * first request's goes ahead of the prefill too, since the model thought
+     * before continuing it.
+     */
+    private fun foldAt(): Int = if (rounds == 0) 0 else roundStart
 
     /** Lets a waiting call run, or turns it down; a call already decided keeps its decision. */
     fun resolve(id: String, allow: Boolean) {
@@ -324,7 +344,6 @@ internal class StreamController(
         publishedRetry = 0
         roundStart = 0
         deltas.clear()
-        reasoningBreak = false
         usage = TurnStats()
         promptChars = 0
         startedAt = 0L
@@ -367,10 +386,6 @@ internal class StreamController(
     }
 
     private fun accept(chunk: Reasoning.Chunk) {
-        if (reasoningBreak && chunk !is Reasoning.Chunk.Reply) {
-            reasoning.append("\n\n")
-            reasoningBreak = false
-        }
         when (chunk) {
             is Reasoning.Chunk.Reply -> content.append(chunk.text)
             is Reasoning.Chunk.Thought -> reasoning.append(chunk.text)
@@ -414,19 +429,17 @@ internal class StreamController(
     /**
      * Rejoins the two buffers into the single string the tree and the database
      * store. Keeping one content column means no schema migration and no second
-     * write path; `Reasoning.split` takes it apart again once, on render.
+     * write path; `Reasoning.blocks` takes it apart again once, on render.
+     * Earlier requests' traces are already in [content]; only the last one's is
+     * still separate.
      *
      * Read from the buffers rather than from published state: [cancel] stops the
      * job mid-cadence, so the last publish can lag them by up to one tick.
      */
     fun committedText(): String = synchronized(lock) {
         val unfinished = calls.filterValues { it.result == null }.keys
-        val reply = ToolText.strip(content.toString(), unfinished).trim()
-        val thought = reasoning.toString().trim()
-        if (thought.isEmpty()) return reply
-        return buildString(thought.length + reply.length + THINK_WRAPPER_LENGTH) {
-            append("<think>\n").append(thought).append("\n</think>\n\n").append(reply)
-        }
+        val text = thoughtBlock()?.let { StringBuilder(content).insert(foldAt(), it).toString() } ?: content.toString()
+        ToolText.strip(text, unfinished).trim()
     }
 
     /**
@@ -482,8 +495,5 @@ internal class StreamController(
          * endpoint can exceed the display refresh rate.
          */
         const val PUBLISH_INTERVAL_MS = 33L
-
-        /** `<think>\n` + `\n</think>\n\n`, pre-sized so the join never regrows. */
-        const val THINK_WRAPPER_LENGTH = 21
     }
 }

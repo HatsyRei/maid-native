@@ -110,6 +110,7 @@ internal class SettingsController(
     fun setModel(value: String) = scope.launch { repo.setModel(value) }
     fun setThinking(value: Thinking) = scope.launch { repo.setThinking(value) }
     fun setThinkingLevels(levels: List<String>) = scope.launch { repo.setThinkingLevels(levels) }
+    fun setReplayReasoning(enabled: Boolean) = scope.launch { repo.setReplayReasoning(enabled) }
     fun setSampling(value: Sampling) = scope.launch { repo.setSampling(value) }
     fun setToolPolicies(policies: Map<String, ToolPolicy>) =
         scope.launch { repo.setToolPolicies(policies) }

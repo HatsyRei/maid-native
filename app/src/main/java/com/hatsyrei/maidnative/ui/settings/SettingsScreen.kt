@@ -295,6 +295,7 @@ fun SettingsScreen(
             ThinkingRow(
                 thinking = state.settings.thinking,
                 levels = state.settings.thinkingLevels,
+                replayReasoning = state.settings.replayReasoning,
                 onSelect = {
                     focusManager.clearFocus()
                     actions.setThinking(it)
@@ -402,10 +403,12 @@ fun SettingsScreen(
     if (showAdvanced) {
         AdvancedDialog(
             levels = state.settings.thinkingLevels,
+            replayReasoning = state.settings.replayReasoning,
             onDismiss = { showAdvanced = false },
-            onConfirm = {
+            onConfirm = { levels, replay ->
                 showAdvanced = false
-                actions.setThinkingLevels(it)
+                actions.setThinkingLevels(levels)
+                if (replay != state.settings.replayReasoning) actions.setReplayReasoning(replay)
             },
         )
     }

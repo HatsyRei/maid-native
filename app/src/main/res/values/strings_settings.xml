@@ -30,6 +30,8 @@
     <string name="thinking_add_level">Add level</string>
     <string name="thinking_remove_level">Remove level</string>
     <string name="thinking_reset_levels">Reset</string>
+    <string name="thinking_replay">Preserve thinking</string>
+    <string name="thinking_replay_summary">Sends earlier thinking back to the model.</string>
 
     <!-- Chat section -->
     <string name="settings_chat">Chat</string>

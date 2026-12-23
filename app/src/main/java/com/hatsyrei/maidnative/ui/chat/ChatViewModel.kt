@@ -118,8 +118,9 @@ data class ChatUiState(
 }
 
 /**
- * The reply in flight for node [id]. [text] is the reply only; the trace is
- * carried separately in [reasoning], so nothing has to re-split it per token.
+ * The reply in flight for node [id]. [text] holds the reply and the traces of
+ * requests already done, in place; the trace still growing is carried
+ * separately in [reasoning], so nothing has to re-split it per token.
  */
 @Immutable
 data class StreamingText(
@@ -836,7 +837,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         GenerationService.start(getApplication())
-        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.thinking, s.sampling)
+        val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, s.thinking, s.sampling, s.replayReasoning)
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }
         // Ahead of the reply, so a single-slot server reads the shared thread once, for both.

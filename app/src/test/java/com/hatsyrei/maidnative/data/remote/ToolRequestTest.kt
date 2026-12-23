@@ -27,6 +27,7 @@ class ToolRequestTest {
         pendingText: String = "",
         pendingCalls: ToolCalls = emptyMap(),
         tools: Boolean = true,
+        config: OpenAiClient.Config = this.config,
     ): JSONObject {
         val body = client.buildBody(
             config,
@@ -148,6 +149,33 @@ class ToolRequestTest {
         assertEquals("Let me see.", messages.getJSONObject(1).getString("content"))
         assertEquals("It is 2026.", messages.getJSONObject(3).getString("content"))
         assertFalse(json.toString().contains("{{tool:"))
+    }
+
+    private val interleaved = MessageNode(
+        "a", "assistant", "<think>\nfirst\n</think>\n\n{{tool:1}}\n\n<think>\nsecond\n</think>\n\nIt is 2026.", "r",
+        parent = "u",
+        metadata = ToolCallStore.writeInto(calls, emptyMap()),
+    )
+
+    @Test
+    fun `past thinking stays out of the request by default`() {
+        val json = request(listOf(MessageNode("u", "user", "time?", "r"), interleaved, MessageNode("u2", "user", "ok", "r")))
+        assertFalse(json.toString().contains("reasoning_content"))
+        assertFalse(json.toString().contains("<think>"))
+        assertEquals("It is 2026.", json.getJSONArray("messages").getJSONObject(3).getString("content"))
+    }
+
+    @Test
+    fun `replayed thinking rides the turn it led to`() {
+        val json = request(
+            listOf(MessageNode("u", "user", "time?", "r"), interleaved, MessageNode("u2", "user", "ok", "r")),
+            config = config.copy(replayReasoning = true),
+        )
+        val messages = json.getJSONArray("messages")
+        assertEquals(listOf("user", "assistant", "tool", "assistant", "user"), roles(json))
+        assertEquals("first", messages.getJSONObject(1).getString("reasoning_content"))
+        assertEquals("second", messages.getJSONObject(3).getString("reasoning_content"))
+        assertEquals("It is 2026.", messages.getJSONObject(3).getString("content"))
     }
 
     @Test

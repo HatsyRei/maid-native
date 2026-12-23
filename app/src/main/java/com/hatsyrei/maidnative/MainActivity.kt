@@ -142,6 +142,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             refreshModels = viewModel::refreshModels,
             setThinking = settings::setThinking,
             setThinkingLevels = settings::setThinkingLevels,
+            setReplayReasoning = settings::setReplayReasoning,
             setSampling = settings::setSampling,
             setToolPolicies = settings::setToolPolicies,
             setMcpServers = settings::setMcpServers,

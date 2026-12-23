@@ -57,6 +57,21 @@ class ToolsTest {
     }
 
     @Test
+    fun `traces parse where they were thought`() {
+        val text = "<think>\nfirst\n</think>\n\nBefore.\n\n{{tool:1}}\n\n<think>\nsecond\n</think>\n\nAfter."
+        assertEquals(
+            listOf(
+                Segment.Thought("first"),
+                Segment.Text("Before."),
+                Segment.Calls(listOf(call("a"))),
+                Segment.Thought("second"),
+                Segment.Text("After."),
+            ),
+            ToolText.parse(text, calls),
+        )
+    }
+
+    @Test
     fun `adjacent markers are one run`() {
         assertEquals(
             listOf(Segment.Calls(listOf(call("a"), call("b"))), Segment.Text("Done.")),

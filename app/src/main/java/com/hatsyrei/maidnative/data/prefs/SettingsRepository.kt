@@ -77,6 +77,12 @@ class SettingsRepository(private val context: Context) {
         /** What the Thinking menu offers besides Off and On; each is sent as typed. */
         val thinkingLevels: List<String> = Thinking.DEFAULT_LEVELS,
         /**
+         * Whether earlier replies' thinking goes back to the model as
+         * `reasoning_content`. Off by default: most models are not trained to
+         * read it back, and it costs context.
+         */
+        val replayReasoning: Boolean = false,
+        /**
          * Sampling fields the user has taken over. Empty by default, and an
          * absent field is left out of the request entirely so the endpoint (and
          * the model's own recommended settings) still decide it.
@@ -165,6 +171,7 @@ class SettingsRepository(private val context: Context) {
             systemPrompt = prefs[KEY_SYSTEM_PROMPT]?.takeIf { it.isNotBlank() } ?: DEFAULT_SYSTEM_PROMPT,
             thinking = Thinking.resolve(prefs[KEY_REASONING] ?: true, prefs[KEY_THINKING_EFFORT], thinkingLevels),
             thinkingLevels = thinkingLevels,
+            replayReasoning = prefs[KEY_REPLAY_REASONING] ?: false,
             sampling = Sampling.decode(prefs[KEY_SAMPLING]),
             enabledTools = prefs[KEY_ENABLED_TOOLS] ?: emptySet(),
             askTools = prefs[KEY_ASK_TOOLS] ?: emptySet(),
@@ -371,6 +378,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoTitle(enabled: Boolean) {
         context.dataStore.edit { it[KEY_AUTO_TITLE] = enabled }
+    }
+
+    suspend fun setReplayReasoning(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_REPLAY_REASONING] = enabled }
     }
 
     suspend fun setAutoScroll(enabled: Boolean) {
@@ -681,6 +692,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_ASK_TOOLS = stringSetPreferencesKey("ask-tools")
         private val KEY_EXPORT_MEDIA = booleanPreferencesKey("export-media")
         private val KEY_AUTO_TITLE = booleanPreferencesKey("auto-title")
+        private val KEY_REPLAY_REASONING = booleanPreferencesKey("replay-reasoning")
         private val KEY_AUTO_SCROLL = booleanPreferencesKey("auto-scroll")
         private val KEY_ACCENT = intPreferencesKey("accent-color")
         private val KEY_TINT_SURFACES = booleanPreferencesKey("tint-surfaces")

@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.domain.Attachment
-import com.hatsyrei.maidnative.domain.Reasoning
 import com.hatsyrei.maidnative.domain.stats
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
 import com.hatsyrei.maidnative.domain.tools.ToolText
@@ -228,17 +228,6 @@ internal fun MessageItem(
     val isUser = node.role == "user"
     // Read here, so a token recomposes this bubble and nothing above it.
     val live = streaming?.value?.takeIf { it.id == node.id }
-    // `Reasoning.split` scans (and for `<think>` bodies, copies) the entire
-    // message, so it runs only when the stored text changes. A streaming
-    // bubble skips it: its reply and trace arrive already separated.
-    val settled = remember(node.content, isUser) {
-        if (isUser) node.content to null else Reasoning.split(node.content)
-    }
-    val (content, reasoning) = if (live != null) {
-        live.text to live.reasoning.ifEmpty { null }
-    } else {
-        settled
-    }
     val settledCalls = remember(node.metadata, isUser) {
         if (isUser) emptyMap() else node.toolCalls()
     }
@@ -247,7 +236,9 @@ internal fun MessageItem(
     val scope = rememberCoroutineScope()
     val menu = rememberTapMenu(remember(node.id) { "message:${node.id}" })
     val closeMenu = menu::close
-    var reasoningExpanded by remember(node.id) { mutableStateOf(false) }
+    // By position among the reply's traces, so the one still streaming keeps
+    // its state once a tool call settles it into the text.
+    val expandedThoughts = remember(node.id) { mutableStateMapOf<Int, Boolean>() }
 
     MessageCard(
         pressed = menu.pressed,
@@ -338,69 +329,19 @@ internal fun MessageItem(
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
-        if (!reasoning.isNullOrEmpty()) {
-            val toggleLabel = stringResource(
-                if (reasoningExpanded) R.string.chat_hide_reasoning else R.string.chat_show_reasoning,
-            )
-            val arrowRotation by animateFloatAsState(
-                targetValue = if (reasoningExpanded) 180f else 0f,
-                label = "reasoningArrow",
-            )
-            // The whole block (header and body) toggles, not just the label row.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .tapThroughGesture { reasoningExpanded = !reasoningExpanded }
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Button
-                        onClick(label = toggleLabel) {
-                            reasoningExpanded = !reasoningExpanded
-                            true
-                        }
-                    },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.rotate(arrowRotation),
-                    )
-                    Text(
-                        text = toggleLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                AnimatedVisibility(
-                    visible = reasoningExpanded,
-                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                ) {
-                    // Per paragraph, so a streaming trace rebuilds and re-lays out
-                    // only the one still growing, not everything above it.
-                    val paragraphs = remember(reasoning) { mathParagraphs(reasoning) }
-                    Column(modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
-                        for (paragraph in paragraphs) {
-                            Text(
-                                text = remember(paragraph) { textWithMath(paragraph) },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontStyle = FontStyle.Italic,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+        val body = live?.text ?: node.content
+        // A streaming reply shows everything up to its last marker as settled
+        // segments; only the text after it (and the trace still growing) is live.
+        val cut = if (live != null) ToolText.tailStart(body, calls) else body.length
+        val segments = remember(if (live != null) cut else body, calls, isUser) {
+            val text = body.substring(0, cut)
+            when {
+                // A user's own `<think>` is what they typed, not a trace.
+                isUser -> if (text.isBlank()) emptyList() else listOf(ToolText.Segment.Text(text))
+                else -> ToolText.parse(text, calls)
             }
         }
-        val body = content ?: ""
-        // A streaming reply shows everything up to its last marker as settled
-        // segments; only the text after it is still growing.
-        val cut = if (live != null) ToolText.tailStart(body, calls) else body.length
-        val segments = remember(if (live != null) cut else body, calls) {
-            ToolText.parse(body.substring(0, cut), calls)
-        }
+        var thoughts = 0
         for (segment in segments) {
             when (segment) {
                 is ToolText.Segment.Text -> MarkdownText(
@@ -414,12 +355,15 @@ internal fun MessageItem(
                     onApprove = onApproveTools,
                     modifier = Modifier.padding(top = 10.dp),
                 )
+                is ToolText.Segment.Thought -> ReasoningBlock(segment.text, thoughts++, expandedThoughts)
             }
         }
+        val growing = live?.reasoning
+        if (!growing.isNullOrEmpty()) ReasoningBlock(growing, thoughts, expandedThoughts)
         val tailBlank = if (live != null) {
             (cut until body.length).all { body[it].isWhitespace() }
         } else {
-            body.isBlank()
+            segments.all { it is ToolText.Segment.Thought }
         }
         if (node.role == "assistant" && tailBlank && busy && isLatest) {
             // Placeholder shown only on the newest assistant bubble while waiting
@@ -444,6 +388,70 @@ internal fun MessageItem(
         // message of a pre-stats conversation would be noise, and a reply still
         // streaming has no counts yet, so this doubles as a done marker.
         if (node.role == "assistant") TurnFootnote(node)
+    }
+}
+
+/**
+ * One reasoning trace, collapsed to its toggle. A reply that thinks again after
+ * a tool call has one per stretch of thinking, each where it happened.
+ */
+@Composable
+private fun ReasoningBlock(text: String, index: Int, expandedThoughts: MutableMap<Int, Boolean>) {
+    val expanded = expandedThoughts[index] == true
+    val toggle = { expandedThoughts[index] = !expanded }
+    val toggleLabel = stringResource(
+        if (expanded) R.string.chat_hide_reasoning else R.string.chat_show_reasoning,
+    )
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "reasoningArrow",
+    )
+    // The whole block (header and body) toggles, not just the label row.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .tapThroughGesture { toggle() }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick(label = toggleLabel) {
+                    toggle()
+                    true
+                }
+            },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.rotate(arrowRotation),
+            )
+            Text(
+                text = toggleLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            // Per paragraph, so a streaming trace rebuilds and re-lays out
+            // only the one still growing, not everything above it.
+            val paragraphs = remember(text) { mathParagraphs(text) }
+            Column(modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+                for (paragraph in paragraphs) {
+                    Text(
+                        text = remember(paragraph) { textWithMath(paragraph) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 

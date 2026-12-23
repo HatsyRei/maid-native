@@ -1,6 +1,7 @@
 package com.hatsyrei.maidnative.domain.tools
 
 import androidx.compose.runtime.Immutable
+import com.hatsyrei.maidnative.domain.Reasoning
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -91,16 +92,44 @@ object ToolText {
 
         /** Calls the model made together, in one request. */
         data class Calls(val calls: List<ToolCall>) : Segment
+
+        /** A reasoning trace, where in the reply it was thought. */
+        data class Thought(val text: String) : Segment
     }
 
     /**
-     * Text and call runs in order. Markers with only blank lines between them
-     * form one run; each id counts once, so a pasted duplicate stays text.
+     * Text, trace and call runs in order. Markers with only blank lines between
+     * them form one run; each id counts once, so a pasted duplicate stays text.
      */
     fun parse(text: String, calls: ToolCalls): List<Segment> {
-        if (calls.isEmpty()) return if (text.isBlank()) emptyList() else listOf(Segment.Text(text))
+        val blocks = Reasoning.blocks(text)
+        // The common case, and the one a prefill takes: text passed through untrimmed.
+        if (blocks.size == 1 && blocks[0] is Reasoning.Block.Reply) return parseCalls(blocks[0].text, calls, HashSet())
         val out = ArrayList<Segment>()
         val used = HashSet<String>()
+        for (block in blocks) {
+            when (block) {
+                is Reasoning.Block.Thought -> if (block.text.isNotBlank()) out += Segment.Thought(block.text.trim())
+                is Reasoning.Block.Reply -> {
+                    for (segment in parseCalls(block.text.trim(), calls, used)) {
+                        // A reply stretch cut by a trace on either side still reads as one paragraph run.
+                        val last = out.lastOrNull()
+                        out += if (segment is Segment.Text && last is Segment.Text) {
+                            out.removeAt(out.size - 1)
+                            Segment.Text(last.text + "\n\n" + segment.text)
+                        } else {
+                            segment
+                        }
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parseCalls(text: String, calls: ToolCalls, used: MutableSet<String>): List<Segment> {
+        if (calls.isEmpty()) return if (text.isBlank()) emptyList() else listOf(Segment.Text(text))
+        val out = ArrayList<Segment>()
         var run = ArrayList<ToolCall>()
         var index = 0
         for (match in MARKER.findAll(text)) {

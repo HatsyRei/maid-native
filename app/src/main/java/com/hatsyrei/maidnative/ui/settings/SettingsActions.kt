@@ -27,6 +27,7 @@ class SettingsActions(
     val refreshModels: () -> Unit,
     val setThinking: (Thinking) -> Unit,
     val setThinkingLevels: (List<String>) -> Unit,
+    val setReplayReasoning: (Boolean) -> Unit,
     val setSampling: (Sampling) -> Unit,
     val setToolPolicies: (Map<String, ToolPolicy>) -> Unit,
     val setMcpServers: (List<McpServer>) -> Unit,
