@@ -23,6 +23,8 @@
     <string name="chat_compact">Compact</string>
     <string name="chat_write_compaction">Write compaction</string>
     <string name="chat_compaction">Compaction</string>
+    <string name="chat_compaction_auto">Auto</string>
+    <string name="chat_compaction_manual">Manual</string>
     <string name="chat_compaction_description">Only the system prompt, this card and the messages after it are sent to the model.</string>
     <string name="chat_thinking_default">Default (%1$s)</string>
     <string name="context_warning_near">Context nearly full: %1$s / %2$s tokens</string>

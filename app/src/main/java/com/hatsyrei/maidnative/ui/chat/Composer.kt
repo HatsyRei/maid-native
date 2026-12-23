@@ -162,7 +162,8 @@ internal fun Composer(
     onStop: () -> Unit,
     prefill: String = "",
     onPrefill: (String) -> Unit = {},
-    canWriteCompaction: Boolean = false,
+    canCompact: Boolean = false,
+    onCompact: () -> Unit = {},
     onWriteCompaction: () -> Unit = {},
     thinking: Thinking? = null,
     globalThinking: Thinking = Thinking(),
@@ -260,7 +261,8 @@ internal fun Composer(
                     onPick = onAttach,
                     onLink = onLinkFiles,
                     onPrefill = { editingPrefill = true },
-                    canWriteCompaction = canWriteCompaction,
+                    canCompact = canCompact,
+                    onCompact = onCompact,
                     onWriteCompaction = onWriteCompaction,
                     thinking = thinking,
                     globalThinking = globalThinking,
@@ -403,8 +405,10 @@ private fun rememberImageReceiver(
  * not copied: the model reaches them through tools, reading and editing the
  * user's own file for the rest of the thread.
  *
- * Thinking opens a second page in the same popup: Default follows the global
- * setting, anything else is this chat's own and stays put when that changes.
+ * Compaction and Thinking open a second page in the same popup. Compaction
+ * offers Auto (the model writes the card) and Manual (the user does). For
+ * Thinking, Default follows the global setting; anything else is this chat's
+ * own and stays put when that changes.
  */
 @Composable
 private fun AttachButton(
@@ -415,7 +419,8 @@ private fun AttachButton(
     onPick: (Uri, Attachment.Kind) -> Unit,
     onLink: (uris: List<Uri>, created: Boolean) -> Unit,
     onPrefill: () -> Unit,
-    canWriteCompaction: Boolean,
+    canCompact: Boolean,
+    onCompact: () -> Unit,
     onWriteCompaction: () -> Unit,
     thinking: Thinking?,
     globalThinking: Thinking,
@@ -423,7 +428,7 @@ private fun AttachButton(
     onThinking: (Thinking?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    var thinkingPage by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(MenuPage.Main) }
     // Opened over the keyboard, the menu must not take focus: the IME would
     // close and the menu would ride it down to the bottom of the screen.
     var overKeyboard by remember { mutableStateOf(false) }
@@ -463,7 +468,7 @@ private fun AttachButton(
                 if (pressedAt == 0L || dismissedAt < pressedAt) {
                     overKeyboard = keyboardVisible
                     // Reset on open, not close, so the closing menu fades out as it was.
-                    thinkingPage = false
+                    page = MenuPage.Main
                     open = true
                 }
             },
@@ -499,18 +504,39 @@ private fun AttachButton(
             modifier = Modifier.widthIn(min = 148.dp, max = 176.dp),
             focusable = !overKeyboard,
         ) {
-            if (thinkingPage) {
-                ThinkingPage(
-                    thinking = thinking,
-                    global = globalThinking,
-                    levels = thinkingLevels,
-                    onBack = { thinkingPage = false },
-                    onSelect = {
-                        open = false
-                        onThinking(it)
-                    },
-                )
-                return@MenuPopup
+            when (page) {
+                MenuPage.Main -> {}
+                MenuPage.Compaction -> {
+                    PageHeader(stringResource(R.string.chat_compaction), onBack = { page = MenuPage.Main })
+                    MenuOption(
+                        text = stringResource(R.string.chat_compaction_auto),
+                        onClick = {
+                            open = false
+                            onCompact()
+                        },
+                    )
+                    MenuOption(
+                        text = stringResource(R.string.chat_compaction_manual),
+                        onClick = {
+                            open = false
+                            onWriteCompaction()
+                        },
+                    )
+                    return@MenuPopup
+                }
+                MenuPage.Thinking -> {
+                    ThinkingPage(
+                        thinking = thinking,
+                        global = globalThinking,
+                        levels = thinkingLevels,
+                        onBack = { page = MenuPage.Main },
+                        onSelect = {
+                            open = false
+                            onThinking(it)
+                        },
+                    )
+                    return@MenuPopup
+                }
             }
             MenuOption(
                 text = stringResource(R.string.chat_attach_image),
@@ -571,11 +597,8 @@ private fun AttachButton(
             MenuOption(
                 text = stringResource(R.string.chat_compaction),
                 trailingIcon = { Icon(CompressIcon, contentDescription = null) },
-                enabled = canWriteCompaction,
-                onClick = {
-                    open = false
-                    onWriteCompaction()
-                },
+                enabled = canCompact,
+                onClick = { page = MenuPage.Compaction },
             )
             MenuOption(
                 text = stringResource(R.string.settings_thinking),
@@ -590,10 +613,38 @@ private fun AttachButton(
                         modifier = Modifier.widthIn(max = 72.dp),
                     )
                 },
-                onClick = { thinkingPage = true },
+                onClick = { page = MenuPage.Thinking },
             )
         }
     }
+}
+
+private enum class MenuPage { Main, Compaction, Thinking }
+
+/** Heads a second page of the + menu: back to the first, under [title]. */
+@Composable
+private fun PageHeader(title: String, onBack: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = interaction, indication = null, onClick = onBack)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = stringResource(R.string.action_back),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }
 
 @Composable
@@ -615,27 +666,7 @@ private fun ColumnScope.ThinkingPage(
     onBack: () -> Unit,
     onSelect: (Thinking?) -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(interactionSource = interaction, indication = null, onClick = onBack)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = stringResource(R.string.action_back),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.settings_thinking),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-    }
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    PageHeader(stringResource(R.string.settings_thinking), onBack)
     val held = thinking?.effort?.takeIf { it !in levels }
     val choices: List<Thinking> = listOf(Thinking.OFF, Thinking()) +
         (levels + listOfNotNull(held)).map { Thinking(effort = it) }
