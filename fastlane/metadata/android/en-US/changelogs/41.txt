@@ -1,0 +1,5 @@
+- Thinking per chat: pick a level from the + menu. Default follows Settings; any other choice stays with that chat.
+- Thinking levels are now a list you can drag into order, under Thinking > Advanced.
+- Compaction in the + menu offers Auto (the model summarizes) and Manual (write your own).
+- Thinking between tool calls now shows where it happened. Preserve thinking sends it back to models that use it.
+- Link several files at once.
