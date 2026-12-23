@@ -26,9 +26,12 @@
     <string name="settings_thinking_summary">How hard the model thinks</string>
     <string name="thinking_off">Off</string>
     <string name="advanced_title">Advanced</string>
-    <string name="thinking_levels_help">Slider levels, lowest first. Each is sent as reasoning_effort, as typed.</string>
+    <string name="thinking_levels_help">Slider levels, lowest first. Each is sent as reasoning_effort, as typed; drag a handle to move one.</string>
     <string name="thinking_add_level">Add level</string>
     <string name="thinking_remove_level">Remove level</string>
+    <string name="thinking_reorder">Drag to reorder</string>
+    <string name="thinking_move_up">Move up</string>
+    <string name="thinking_move_down">Move down</string>
     <string name="thinking_reset_levels">Reset</string>
     <string name="thinking_replay">Preserve thinking</string>
     <string name="thinking_replay_summary">Sends earlier thinking back to the model.</string>

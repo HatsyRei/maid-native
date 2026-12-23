@@ -26,9 +26,12 @@
     <string name="settings_thinking_summary">模型思考的强度</string>
     <string name="thinking_off">关闭</string>
     <string name="advanced_title">高级设置</string>
-    <string name="thinking_levels_help">滑块等级，从低到高。每个等级按原样作为 reasoning_effort 发送。</string>
+    <string name="thinking_levels_help">滑块等级，从低到高。每个等级按原样作为 reasoning_effort 发送；拖动手柄可调整位置。</string>
     <string name="thinking_add_level">添加等级</string>
     <string name="thinking_remove_level">移除等级</string>
+    <string name="thinking_reorder">拖动以排序</string>
+    <string name="thinking_move_up">上移</string>
+    <string name="thinking_move_down">下移</string>
     <string name="thinking_reset_levels">重置</string>
     <string name="thinking_replay">保留思考内容</string>
     <string name="thinking_replay_summary">将之前的思考内容发回给模型。</string>
