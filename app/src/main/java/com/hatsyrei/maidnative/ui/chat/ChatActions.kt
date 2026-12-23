@@ -21,7 +21,7 @@ class ChatActions(
     val attach: (Uri, Attachment.Kind) -> Unit,
     val removeAttachment: (Attachment) -> Unit,
     val saveAttachment: (Attachment, Uri) -> Unit,
-    val linkFile: (uri: Uri, created: Boolean) -> Unit,
+    val linkFiles: (uris: List<Uri>, created: Boolean) -> Unit,
     val removePendingFile: (LinkedFile) -> Unit,
     /** Stages what the next reply starts with; empty clears it. */
     val setPrefill: (String) -> Unit,

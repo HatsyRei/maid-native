@@ -93,6 +93,36 @@ class FileToolsTest {
     }
 
     @Test
+    fun `a few files are named in every tool`() {
+        val files = (1..FileTools.NAMED_FILES).map { LinkedFile("content://$it", "f$it.md") }
+        val tools = FileTools.of(files, Memory())
+        assertTrue(tools.none { it.name == "list_files" })
+        val read = tools.first { it.name == "read_file" }
+        assertTrue(read.description.contains("\"f20.md\""))
+        assertEquals(FileTools.NAMED_FILES, read.parameters().getJSONObject("properties").getJSONObject("file").getJSONArray("enum").length())
+    }
+
+    @Test
+    fun `many files are listed on request instead`() {
+        val files = (1..FileTools.NAMED_FILES + 1).map { LinkedFile("content://$it", "f$it.md") } +
+            LinkedFile("content://x", "Main.KT")
+        val tools = FileTools.of(files, Memory("content://x" to "fun main()"))
+        val read = tools.first { it.name == "read_file" }
+        assertTrue(!read.description.contains("f1.md"))
+        assertTrue(!read.parameters().getJSONObject("properties").getJSONObject("file").has("enum"))
+
+        val all = run(Memory(), files, "list_files", "{}")
+        assertEquals(files.size, all.getJSONArray("files").length())
+        val kotlin = run(Memory(), files, "list_files", """{"pattern":"*.kt"}""")
+        assertEquals("Main.KT", kotlin.getJSONArray("files").getString(0))
+        assertEquals(1, kotlin.getJSONArray("files").length())
+        assertEquals(2, run(Memory(), files, "list_files", """{"pattern":"f2?.md"}""").getJSONArray("files").length())
+
+        assertEquals("1\tfun main()", run(Memory("content://x" to "fun main()"), files, "read_file", """{"file":"Main.KT"}""").getString("content"))
+        assertTrue(run(Memory(), files, "read_file", """{"file":"nope"}""").getString("error").contains("list_files"))
+    }
+
+    @Test
     fun `write replaces and append adds on a new line`() {
         val docs = Memory("content://a" to "one")
         run(docs, listOf(notes), "write_file", """{"file":"notes.md","content":"two","append":true}""")

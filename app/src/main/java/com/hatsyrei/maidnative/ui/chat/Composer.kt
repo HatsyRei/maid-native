@@ -149,7 +149,7 @@ internal fun Composer(
     modalities: Modalities,
     onAttach: (Uri, Attachment.Kind) -> Unit,
     onRemoveAttachment: (Attachment) -> Unit,
-    onLinkFile: (uri: Uri, created: Boolean) -> Unit,
+    onLinkFiles: (uris: List<Uri>, created: Boolean) -> Unit,
     onRemoveFile: (LinkedFile) -> Unit,
     onOpenAttachment: (Attachment) -> Unit,
     onSubmit: (String) -> Unit,
@@ -248,7 +248,7 @@ internal fun Composer(
                     modalities = modalities,
                     fileTools = fileTools,
                     onPick = onAttach,
-                    onLink = onLinkFile,
+                    onLink = onLinkFiles,
                     onPrefill = { editingPrefill = true },
                     canWriteCompaction = canWriteCompaction,
                     onWriteCompaction = onWriteCompaction,
@@ -396,7 +396,7 @@ private fun AttachButton(
     modalities: Modalities,
     fileTools: Boolean,
     onPick: (Uri, Attachment.Kind) -> Unit,
-    onLink: (uri: Uri, created: Boolean) -> Unit,
+    onLink: (uris: List<Uri>, created: Boolean) -> Unit,
     onPrefill: () -> Unit,
     canWriteCompaction: Boolean,
     onWriteCompaction: () -> Unit,
@@ -424,14 +424,14 @@ private fun AttachButton(
     val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { onPick(it, Attachment.Kind.TEXT) }
     }
-    val linkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { onLink(it, false) }
+    val linkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        onLink(uris, false)
     }
     // octet-stream, so the provider keeps whatever name and extension the user types.
     val newFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
-        uri?.let { onLink(it, true) }
+        uri?.let { onLink(listOf(it), true) }
     }
 
     Box {

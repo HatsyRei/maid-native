@@ -60,11 +60,19 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         }
     }
 
-    private val listing = byName.keys.joinToString(", ") { "\"$it\"" }
+    // Past NAMED_FILES, the names repeated in every tool's description and enum cost
+    // more context than they save; the model asks list_files instead.
+    private val named = byName.size <= NAMED_FILES
+
+    private val known = if (named) {
+        "Linked files: ${byName.keys.joinToString(", ") { "\"$it\"" }}."
+    } else {
+        "list_files gives the linked files' names."
+    }
 
     private fun fileParam(): JSONObject = JSONObject()
         .put("type", "string")
-        .put("enum", JSONArray(byName.keys))
+        .apply { if (named) put("enum", JSONArray(byName.keys)) }
         .put("description", "Name of the linked file.")
 
     private fun schema(required: List<String>, vararg properties: Pair<String, JSONObject>): JSONObject =
@@ -78,7 +86,7 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         byName[name]?.let { return name to it }
         // One file leaves nothing to choose between.
         if (name.isEmpty() && byName.size == 1) return byName.entries.first().toPair()
-        throw IllegalArgumentException("No linked file named \"$name\". Linked files: $listing")
+        throw IllegalArgumentException("No linked file named \"$name\". $known")
     }
 
     private fun load(name: String, file: LinkedFile): String {
@@ -103,7 +111,7 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         override val label = "Read file"
         override val summary = "Read a file linked to the chat."
         override val description =
-            "Read lines of a text file the user linked to this chat. Linked files: $listing. " +
+            "Read lines of a text file the user linked to this chat. $known " +
                 "Returns up to max_lines lines from start_line, each prefixed with its line number and " +
                 "a tab, which are not part of the file, plus end_line and total_lines; if end_line is " +
                 "below total_lines and you need more, call again with start_line = end_line + 1. Output " +
@@ -151,7 +159,7 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         override val summary = "Find text in a file linked to the chat."
         override val description =
             "Find text in a text file the user linked to this chat without reading all of it. " +
-                "Linked files: $listing. Plain text, not a regex. Returns each matching line's number " +
+                "$known Plain text, not a regex. Returns each matching line's number " +
                 "with context_lines lines on each side, numbered like read_file's output. Lines over " +
                 "$MAX_LINE characters are cut short around the match, marked with …."
 
@@ -217,13 +225,41 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         }
     }
 
+    private val list = object : Tool {
+        override val name = "list_files"
+        override val label = "List files"
+        override val summary = "List the files linked to the chat."
+        override val description =
+            "List the names of the ${byName.size} text files the user linked to this chat, as the " +
+                "other file tools take them. pattern filters the names, ignoring case: * matches any " +
+                "run of characters and ? any one."
+
+        override fun parameters(): JSONObject = schema(
+            emptyList(),
+            "pattern" to JSONObject().put("type", "string")
+                .put("description", "A glob such as \"*.kt\" or \"test*\". Defaults to every file."),
+        )
+
+        override suspend fun invoke(arguments: JSONObject): String {
+            val pattern = (arguments.opt("pattern") as? String)?.trim().orEmpty().ifEmpty { "*" }
+            val glob = Regex(
+                pattern.split('*').joinToString(".*") { part -> part.split('?').joinToString(".") { Regex.escape(it) } },
+                RegexOption.IGNORE_CASE,
+            )
+            return JSONObject()
+                .put("total_files", byName.size)
+                .put("files", JSONArray(byName.keys.filter { glob.matches(it) }))
+                .toString()
+        }
+    }
+
     private val write = object : Tool {
         override val name = "write_file"
         override val label = "Write file"
         override val summary = "Replace or append to a file linked to the chat."
         override val description =
             "Replace the whole content of a text file the user linked to this chat, or add to its " +
-                "end with append. Linked files: $listing. The user's file is changed immediately. " +
+                "end with append. $known The user's file is changed immediately. " +
                 "For a small change to a longer file, use edit_file instead."
 
         override fun parameters(): JSONObject = schema(
@@ -251,7 +287,7 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         override val summary = "Replace passages in a file linked to the chat."
         override val description =
             "Replace one or more exact passages of a text file the user linked to this chat. " +
-                "Linked files: $listing. Edits apply in order, each to the result of the one before. " +
+                "$known Edits apply in order, each to the result of the one before. " +
                 "Each old_text must match the file exactly, whitespace included and without " +
                 "read_file's line-number prefixes, and occur exactly once; include surrounding lines " +
                 "to make it unique. If any edit fails, nothing is saved. search_file finds the exact " +
@@ -320,6 +356,7 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
         private const val MAX_RESULTS = 100
         internal const val MAX_LINE = 400
         private const val MAX_EDITS = 50
+        internal const val NAMED_FILES = 20
 
         /** Lines as numbered in the tools' output: a final newline ends the last line rather than starting one. */
         private fun lines(text: String): List<String> =
@@ -332,7 +369,9 @@ class FileTools private constructor(files: List<LinkedFile>, private val documen
             if (files.isEmpty()) {
                 emptyList()
             } else {
-                FileTools(files, documents).let { listOf(it.read, it.search, it.write, it.edit) }
+                FileTools(files, documents).let { tools ->
+                    listOfNotNull(tools.list.takeUnless { tools.named }, tools.read, tools.search, tools.write, tools.edit)
+                }
             }
     }
 }

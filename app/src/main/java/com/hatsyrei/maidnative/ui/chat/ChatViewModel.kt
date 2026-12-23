@@ -531,15 +531,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { attachmentStore.delete(listOf(attachment)) }
     }
 
-    /** Keep access to a picked document and stage it on the next message. */
-    fun linkFile(uri: Uri, created: Boolean) {
+    /** Keep access to picked documents and stage them on the next message; one failure does not stop the rest. */
+    fun linkFiles(uris: List<Uri>, created: Boolean) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { documents.link(uri, created) } }.getOrElse { failure ->
-                _state.update { it.copy(error = text(R.string.error_link_failed, failure.message)) }
-                return@launch
+            val results = withContext(Dispatchers.IO) { uris.map { runCatching { documents.link(it, created) } } }
+            val linked = results.mapNotNull { it.getOrNull() }
+            val failures = results.mapNotNull { it.exceptionOrNull()?.message }
+            val error = when {
+                failures.isEmpty() -> null
+                uris.size == 1 -> text(R.string.error_link_failed, failures.single())
+                else -> text(R.string.error_link_failed_some, failures.size, uris.size, failures.joinToString("; "))
             }
             _state.update { s ->
-                if (s.pendingFiles.any { it.uri == file.uri }) s else s.copy(pendingFiles = s.pendingFiles + file, error = null)
+                val added = linked.filter { file -> s.pendingFiles.none { it.uri == file.uri } }.distinctBy { it.uri }
+                s.copy(pendingFiles = s.pendingFiles + added, error = error)
             }
             refreshGrants()
         }

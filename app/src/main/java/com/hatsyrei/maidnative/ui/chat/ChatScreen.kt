@@ -639,7 +639,7 @@ private fun ChatScaffold(
                 modalities = state.activeModalities,
                 onAttach = actions.attach,
                 onRemoveAttachment = actions.removeAttachment,
-                onLinkFile = actions.linkFile,
+                onLinkFiles = actions.linkFiles,
                 onRemoveFile = actions.removePendingFile,
                 onOpenAttachment = onOpenAttachment,
                 onSubmit = actions.submit,

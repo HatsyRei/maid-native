@@ -99,7 +99,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             attach = viewModel::attach,
             removeAttachment = viewModel::removeAttachment,
             saveAttachment = viewModel::saveAttachment,
-            linkFile = viewModel::linkFile,
+            linkFiles = viewModel::linkFiles,
             removePendingFile = viewModel::removePendingFile,
             setPrefill = viewModel::setPrefill,
             unlinkFile = viewModel::unlinkFile,
