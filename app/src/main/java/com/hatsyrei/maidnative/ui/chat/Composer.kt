@@ -98,6 +98,8 @@ import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.TextFiles
 import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
+import com.hatsyrei.maidnative.ui.common.ScrollThumb
+import com.hatsyrei.maidnative.ui.common.scrollIndicator
 import com.hatsyrei.maidnative.ui.icons.AddIcon
 import com.hatsyrei.maidnative.ui.icons.ArrowUpwardIcon
 import com.hatsyrei.maidnative.ui.icons.AudiotrackIcon
@@ -671,10 +673,12 @@ private fun ColumnScope.ThinkingPage(
     val choices: List<Thinking> = listOf(Thinking.OFF, Thinking()) +
         (levels + listOfNotNull(held)).map { Thinking(effort = it) }
     // Capped so a long level list scrolls rather than running off the screen.
+    val scroll = rememberScrollState()
     Column(
         modifier = Modifier
             .heightIn(max = 320.dp)
-            .verticalScroll(rememberScrollState()),
+            .scrollIndicator(scroll, ScrollThumb.color)
+            .verticalScroll(scroll),
     ) {
         ThinkingChoice(
             text = stringResource(R.string.chat_thinking_default, thinkingLabel(global)),

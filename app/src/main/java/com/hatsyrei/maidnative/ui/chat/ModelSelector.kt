@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import com.hatsyrei.maidnative.R
+import com.hatsyrei.maidnative.ui.common.ScrollThumb
+import com.hatsyrei.maidnative.ui.common.scrollIndicator
 
 // Roughly what the 320dp menu shows without scrolling.
 private const val SEARCH_THRESHOLD = 8
@@ -175,7 +177,7 @@ internal fun ModelSelector(
         ) {
             // A fresh state per query so a narrowed list starts at its first match.
             val listState = remember(text) { LazyListState() }
-            LazyColumn(state = listState) {
+            LazyColumn(state = listState, modifier = Modifier.scrollIndicator(listState, ScrollThumb.color)) {
                 items(shown) { model ->
                     MenuOption(
                         text = model,

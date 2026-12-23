@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -29,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.hatsyrei.maidnative.ui.common.ScrollThumb
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -268,11 +268,11 @@ fun DraggableScrollbar(
             // The visible pill: a thin rounded bar flush to the right edge.
             Box(
                 modifier = Modifier
-                    .width(4.dp)
+                    .width(ScrollThumb.Width)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(ScrollThumb.Width / 2))
                     .graphicsLayer { alpha = 0.9f }
-                    .background(MaterialTheme.colorScheme.outlineVariant),
+                    .background(ScrollThumb.color),
             )
         }
     }
