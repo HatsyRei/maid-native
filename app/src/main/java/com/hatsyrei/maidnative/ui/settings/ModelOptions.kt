@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -130,7 +132,16 @@ private fun AdvancedChip(active: Boolean, onClick: () -> Unit) {
 }
 
 private class LevelDraft(val id: Int, text: String, val focusOnAdd: Boolean = false) {
-    var text by mutableStateOf(text)
+    val state = TextFieldState(text)
+    val text: String get() = state.text.toString()
+}
+
+/** SingleLine only hides pasted line breaks on screen; drop them from the text itself. */
+private val StripNewlines = InputTransformation {
+    val text = asCharSequence()
+    for (i in text.length - 1 downTo 0) {
+        if (text[i] == '\n' || text[i] == '\r') replace(i, i + 1, "")
+    }
 }
 
 /**
@@ -217,9 +228,9 @@ private fun LevelPill(draft: LevelDraft, onRemove: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                value = draft.text,
-                onValueChange = { draft.text = it.replace("\n", "") },
-                singleLine = true,
+                state = draft.state,
+                inputTransformation = StripNewlines,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = MaterialTheme.typography.labelLarge.copy(color = colors.onPrimaryContainer),
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(
@@ -227,7 +238,7 @@ private fun LevelPill(draft: LevelDraft, onRemove: () -> Unit) {
                     capitalization = KeyboardCapitalization.None,
                     imeAction = ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                onKeyboardAction = { focusManager.clearFocus() },
                 modifier = Modifier
                     .focusRequester(focus)
                     .width(IntrinsicSize.Min)
