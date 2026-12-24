@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -40,17 +42,15 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -82,9 +82,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -105,7 +108,10 @@ import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.EndpointModels
 import com.hatsyrei.maidnative.domain.ModelProfile
 import com.hatsyrei.maidnative.domain.Thinking
+import com.hatsyrei.maidnative.ui.chat.BelowAnchorPositionProvider
 import com.hatsyrei.maidnative.ui.chat.ConfirmDialog
+import com.hatsyrei.maidnative.ui.chat.MenuOption
+import com.hatsyrei.maidnative.ui.chat.MenuPopup
 import com.hatsyrei.maidnative.ui.chat.filterModels
 import com.hatsyrei.maidnative.ui.common.AppDialog
 import com.hatsyrei.maidnative.ui.common.ScrollThumb
@@ -465,20 +471,42 @@ private fun EndpointPicker(
                 }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            presets.forEach { preset ->
-                DropdownMenuItem(
-                    text = { Text(preset.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = if (preset.id == selected.id) {
-                        { Icon(Icons.Filled.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        open = false
-                        onSelect(preset)
-                    },
-                )
+        // The model picker's menu: centred below the pill, sized to the longest name, the chosen one tinted.
+        val density = LocalDensity.current
+        val provider = remember(density) {
+            with(density) { BelowAnchorPositionProvider(4.dp.roundToPx(), MENU_MARGIN.roundToPx()) }
+        }
+        val maxWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - MENU_MARGIN * 2
+        MenuPopup(
+            expanded = open,
+            popupPositionProvider = provider,
+            transformOrigin = TransformOrigin(0.5f, 0f),
+            onDismissRequest = { open = false },
+            modifier = Modifier
+                .width(IntrinsicSize.Max)
+                .widthIn(min = MENU_MIN_WIDTH.coerceAtMost(maxWidth), max = maxWidth),
+        ) {
+            val scroll = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .scrollIndicator(scroll, ScrollThumb.color)
+                    .verticalScroll(scroll),
+            ) {
+                presets.forEach { preset ->
+                    MenuOption(
+                        text = preset.name,
+                        textColor = if (preset.id == selected.id) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        onClick = {
+                            open = false
+                            onSelect(preset)
+                        },
+                    )
+                }
             }
         }
     }
@@ -489,6 +517,8 @@ private val CONTEXT_WIDTH = 56.dp
 private val EFFORT_WIDTH = 44.dp
 private val VISIBLE_WIDTH = 40.dp
 private val ROW_MIN_HEIGHT = 32.dp
+private val MENU_MIN_WIDTH = 200.dp
+private val MENU_MARGIN = 16.dp
 private const val BAR_FADE_MS = 150
 
 /** A filter field shows once there are more rows than this. */
