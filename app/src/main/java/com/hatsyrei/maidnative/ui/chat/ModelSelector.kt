@@ -86,6 +86,8 @@ internal fun ModelSelector(
     models: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
+    /** Display names by id; an id without one shows as itself. */
+    names: Map<String, String> = emptyMap(),
 ) {
     if (models.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -98,7 +100,7 @@ internal fun ModelSelector(
     // Read here, in the activity's composition: the popup's own WindowInsets track its window.
     val hostIme = WindowInsets.ime
     val placeholder = stringResource(R.string.chat_select_model)
-    val label = selected.ifEmpty { placeholder }
+    val label = names[selected] ?: selected.ifEmpty { placeholder }
     Box {
         Surface(
             onClick = {
@@ -127,14 +129,14 @@ internal fun ModelSelector(
             }
         }
         val text = query.text.toString()
-        val shown = remember(models, text) { filterModels(models, text) }
+        val shown = remember(models, names, text) { filterModels(models, text, names) }
         val optionStyle = MaterialTheme.typography.titleSmall
         val measurer = rememberTextMeasurer()
         // Measuring every name is a main-thread pass over the whole list, so it waits
         // for the first open rather than running as soon as the models arrive.
-        val textWidths = remember(models, optionStyle, measurer) {
+        val textWidths = remember(models, names, optionStyle, measurer) {
             lazy(LazyThreadSafetyMode.NONE) {
-                models.associateWith { measurer.measure(it, optionStyle, maxLines = 1).size.width }
+                models.associateWith { measurer.measure(names[it] ?: it, optionStyle, maxLines = 1).size.width }
             }
         }
         val widestPx = remember(shown, textWidths, opened) {
@@ -180,7 +182,7 @@ internal fun ModelSelector(
             LazyColumn(state = listState, modifier = Modifier.scrollIndicator(listState, ScrollThumb.color)) {
                 items(shown) { model ->
                     MenuOption(
-                        text = model,
+                        text = names[model] ?: model,
                         textColor = if (model == selected) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -205,11 +207,17 @@ internal fun ModelSelector(
     }
 }
 
-/** Every whitespace-separated term must appear, so "qwen 30b q4" finds quantised variants. */
-internal fun filterModels(models: List<String>, query: String): List<String> {
+/**
+ * Every whitespace-separated term must appear, so "qwen 30b q4" finds quantised
+ * variants. A model with a display name matches on it as well as on its id.
+ */
+internal fun filterModels(models: List<String>, query: String, names: Map<String, String> = emptyMap()): List<String> {
     val terms = query.split(' ').filter { it.isNotEmpty() }
     if (terms.isEmpty()) return models
-    return models.filter { model -> terms.all { model.contains(it, ignoreCase = true) } }
+    return models.filter { model ->
+        val name = names[model]
+        terms.all { model.contains(it, ignoreCase = true) || name?.contains(it, ignoreCase = true) == true }
+    }
 }
 
 // The popup only re-fits to the visible frame when its own size changes, so the frame is

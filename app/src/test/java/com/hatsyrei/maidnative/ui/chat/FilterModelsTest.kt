@@ -25,4 +25,11 @@ class FilterModelsTest {
     fun `no match is empty`() {
         assertEquals(emptyList<String>(), filterModels(models, "llama"))
     }
+
+    @Test
+    fun `a display name matches as well as the id`() {
+        val names = mapOf("gpt-4o-mini" to "Small Chat")
+        assertEquals(listOf("gpt-4o-mini"), filterModels(models, "small", names))
+        assertEquals(listOf("gpt-4o-mini"), filterModels(models, "mini chat", names))
+    }
 }

@@ -23,6 +23,7 @@ import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
 import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.ConversationDefaults
+import com.hatsyrei.maidnative.domain.EndpointModels
 import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.Prefill
 import com.hatsyrei.maidnative.domain.Thinking
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -69,6 +71,8 @@ data class ChatUiState(
     val mappings: Mappings = LinkedHashMap(),
     val root: String? = null,
     val models: List<String> = emptyList(),
+    /** What the user set for the models of the active endpoint, when it is a saved one. */
+    val endpointModels: EndpointModels = EndpointModels(),
     val modalities: Map<String, Modalities> = emptyMap(),
     val pendingAttachments: List<Attachment> = emptyList(),
     /** Linked on the next message; the grant is already held. */
@@ -180,7 +184,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeSettings())
 
     /** Everything the Settings screen changes; it reports through [state] as the chat does. */
-    internal val settingsController = SettingsController(app, viewModelScope, settingsRepo, _state, mcp)
+    internal val settingsController = SettingsController(app, viewModelScope, settingsRepo, _state, mcp, client)
 
     private val stream = StreamController(viewModelScope, client)
 
@@ -264,6 +268,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
+            combine(
+                _state.map { it.settings.baseURL to it.settings.apiKey }.distinctUntilChanged(),
+                settingsController.presets,
+            ) { (url, key), presets ->
+                presets.firstOrNull { it.matches(url, key) }?.models ?: EndpointModels()
+            }
+                .distinctUntilChanged()
+                .collect { models -> _state.update { it.copy(endpointModels = models) } }
+        }
+        viewModelScope.launch {
             settings.collect { s ->
                 val prev = _state.value.settings
                 // Toggling HTTP re-opens or closes a cleartext endpoint, so it
@@ -324,9 +338,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             error = null,
                         )
                     }
-                    // Auto-select first model if none valid (mirrors open-ai.tsx).
+                    // Auto-select a model if none valid (mirrors open-ai.tsx), passing over hidden ones.
                     if (ids.isNotEmpty() && (current.isEmpty() || !ids.contains(current))) {
-                        settingsController.setModel(ids.first())
+                        val shown = _state.value.endpointModels
+                        settingsController.setModel(ids.firstOrNull(shown::shown) ?: ids.first())
                     }
                 }.onFailure { failure ->
                     // Silent (startup) failures leave the reading surface clean;
@@ -870,7 +885,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         GenerationService.start(getApplication())
-        val thinking = ChatThinking.effective(_state.value.mappings[rootId], s.thinking)
+        val global = _state.value.endpointModels.thinking(s.model, s.thinking)
+        val thinking = ChatThinking.effective(_state.value.mappings[rootId], global)
         val config = OpenAiClient.Config(s.baseURL, s.apiKey, s.model, thinking, s.sampling, s.replayReasoning)
         val tools = builtIns + Mcp.tools(servers, s.allowCleartext, mcp) + fileTools
         val done = CompletableDeferred<Boolean>().also { replyDone = it }

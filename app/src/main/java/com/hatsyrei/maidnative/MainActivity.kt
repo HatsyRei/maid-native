@@ -30,6 +30,7 @@ import com.hatsyrei.maidnative.ui.chat.ChatViewModel
 import com.hatsyrei.maidnative.ui.chat.clearThumbnailCache
 import com.hatsyrei.maidnative.ui.markdown.clearMarkdownParseCache
 import com.hatsyrei.maidnative.ui.settings.SettingsActions
+import com.hatsyrei.maidnative.ui.settings.ModelProfilesScreen
 import com.hatsyrei.maidnative.ui.settings.SettingsScreen
 import com.hatsyrei.maidnative.ui.theme.LocalNameplate
 import com.hatsyrei.maidnative.ui.theme.MaidNativeTheme
@@ -79,7 +80,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Chat, Settings }
+/** In navigation order: each one opens from the one before and Back returns to it. */
+private enum class Screen { Chat, Settings, Models }
 
 @Composable
 private fun MaidNativeApp(viewModel: ChatViewModel) {
@@ -155,6 +157,8 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             applyPreset = settings::applyPreset,
             renamePreset = settings::renamePreset,
             deletePreset = settings::deletePreset,
+            editEndpointModels = settings::editEndpointModels,
+            listModels = settings::listModels,
             setAccentColor = settings::setAccentColor,
             setTintSurfaces = settings::setTintSurfaces,
             setAvatarSize = settings::setAvatarSize,
@@ -183,9 +187,9 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
-            // Settings slides in from the right; going back slides it away to the
-            // right while the chat eases back in from a slight left offset.
-            if (targetState == Screen.Settings) {
+            // A deeper screen slides in from the right; going back slides it away
+            // to the right while the one below eases back in from a slight left offset.
+            if (targetState.ordinal > initialState.ordinal) {
                 (slideInHorizontally { it } + fadeIn()) togetherWith
                     (slideOutHorizontally { -it / 5 } + fadeOut())
             } else {
@@ -221,6 +225,21 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
                         searchEngines = searchEngines,
                         actions = settingsActions,
                         onBack = { screen = Screen.Chat },
+                        onOpenModels = { screen = Screen.Models },
+                    )
+                }
+
+                Screen.Models -> {
+                    BackHandler { screen = Screen.Settings }
+                    val presets by settings.presets.collectAsStateWithLifecycle()
+                    ModelProfilesScreen(
+                        presets = presets,
+                        activeBaseURL = state.settings.baseURL,
+                        activeApiKey = state.settings.apiKey,
+                        globalLevels = state.settings.thinkingLevels,
+                        onEdit = settingsActions.editEndpointModels,
+                        listModels = settingsActions.listModels,
+                        onBack = { screen = Screen.Settings },
                     )
                 }
             }

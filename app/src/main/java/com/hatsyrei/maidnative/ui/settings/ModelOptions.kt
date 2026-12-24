@@ -284,13 +284,8 @@ internal fun AdvancedDialog(
     onConfirm: (levels: List<String>, replayReasoning: Boolean) -> Unit,
 ) {
     var nextId by remember { mutableIntStateOf(levels.size) }
-    val drafts = remember { mutableStateListOf(*levels.mapIndexed { i, level -> LevelDraft(i, level) }.toTypedArray()) }
+    val drafts = rememberLevelDrafts(levels)
     var replay by remember { mutableStateOf(replayReasoning) }
-    val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val reorder = remember { LevelReorder(drafts, scroll, scope) }
-    val gap = 6.dp
-    val gapPx = with(LocalDensity.current) { gap.toPx() }
 
     AppDialog(
         onDismissRequest = onDismiss,
@@ -302,44 +297,7 @@ internal fun AdvancedDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Capped so a long list scrolls in place instead of growing the dialog.
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(gap),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 280.dp)
-                            .onSizeChanged { reorder.viewport = it.height.toFloat() }
-                            .verticalScroll(scroll),
-                    ) {
-                        drafts.forEach { draft ->
-                            key(draft.id) {
-                                LevelRow(
-                                    draft = draft,
-                                    reorder = reorder,
-                                    modifier = Modifier.onSizeChanged { reorder.step = it.height + gapPx },
-                                    onRemove = { drafts.remove(draft) },
-                                )
-                            }
-                        }
-                    }
-                    TextButton(
-                        onClick = {
-                            drafts += LevelDraft(nextId++, "", focusOnAdd = true)
-                            scope.launch {
-                                // After the new row is laid out, so the end includes it.
-                                withFrameNanos { }
-                                scroll.animateScrollTo(scroll.maxValue)
-                            }
-                        },
-                    ) {
-                        Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(
-                            stringResource(R.string.thinking_add_level),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
+                LevelEditor(drafts, newId = { nextId++ })
                 SwitchRow(
                     title = stringResource(R.string.thinking_replay),
                     summary = stringResource(R.string.thinking_replay_summary),
@@ -363,6 +321,62 @@ internal fun AdvancedDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+@Composable
+internal fun rememberLevelDrafts(levels: List<String>): SnapshotStateList<LevelDraft> =
+    remember { mutableStateListOf(*levels.mapIndexed { i, level -> LevelDraft(i, level) }.toTypedArray()) }
+
+/**
+ * [drafts] as a list of editable rows with an Add button below. The list
+ * scrolls within a capped height rather than growing the dialog; [newId] hands
+ * out ids no draft has used.
+ */
+@Composable
+internal fun LevelEditor(drafts: SnapshotStateList<LevelDraft>, newId: () -> Int) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val reorder = remember { LevelReorder(drafts, scroll, scope) }
+    val gap = 6.dp
+    val gapPx = with(LocalDensity.current) { gap.toPx() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Capped so a long list scrolls in place instead of growing the dialog.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(gap),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 280.dp)
+                .onSizeChanged { reorder.viewport = it.height.toFloat() }
+                .verticalScroll(scroll),
+        ) {
+            drafts.forEach { draft ->
+                key(draft.id) {
+                    LevelRow(
+                        draft = draft,
+                        reorder = reorder,
+                        modifier = Modifier.onSizeChanged { reorder.step = it.height + gapPx },
+                        onRemove = { drafts.remove(draft) },
+                    )
+                }
+            }
+        }
+        TextButton(
+            onClick = {
+                drafts += LevelDraft(newId(), "", focusOnAdd = true)
+                scope.launch {
+                    // After the new row is laid out, so the end includes it.
+                    withFrameNanos { }
+                    scroll.animateScrollTo(scroll.maxValue)
+                }
+            },
+        ) {
+            Icon(AddIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                stringResource(R.string.thinking_add_level),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
 }
 
 /** One level: a handle to drag it, its text edited in place and a cross to remove it. */

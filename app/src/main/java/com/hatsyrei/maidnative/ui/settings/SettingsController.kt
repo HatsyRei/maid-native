@@ -9,9 +9,11 @@ import com.hatsyrei.maidnative.data.prefs.SettingsRepository
 import com.hatsyrei.maidnative.data.remote.EndpointScanner
 import com.hatsyrei.maidnative.data.remote.Endpoints
 import com.hatsyrei.maidnative.data.remote.McpClient
+import com.hatsyrei.maidnative.data.remote.OpenAiClient
 import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
+import com.hatsyrei.maidnative.domain.EndpointModels
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.Thinking
@@ -23,6 +25,7 @@ import com.hatsyrei.maidnative.domain.tools.ToolPolicy
 import com.hatsyrei.maidnative.ui.chat.ChatUiState
 import com.hatsyrei.maidnative.ui.common.appString
 import com.hatsyrei.maidnative.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +50,7 @@ internal class SettingsController(
     private val repo: SettingsRepository,
     private val state: MutableStateFlow<ChatUiState>,
     private val mcp: McpClient,
+    private val client: OpenAiClient,
 ) {
     private val nameplateStore = NameplateStore(app)
     private val avatarStore = AvatarStore(app)
@@ -165,6 +169,38 @@ internal class SettingsController(
 
     fun deletePreset(id: String) =
         scope.launch { guardCredentials { repo.deletePreset(id) } }
+
+    fun editEndpointModels(presetId: String, transform: (EndpointModels) -> EndpointModels) =
+        scope.launch { guardCredentials { repo.editEndpointModels(presetId, transform) } }
+
+    /**
+     * The ids saved endpoint [preset] serves, for adding model rows. The one the
+     * app is pointed at reuses the list already loaded; any other is asked on
+     * the spot, with the key saved for it, at the URL saved with it.
+     */
+    suspend fun listModels(preset: SettingsRepository.EndpointPreset): Result<List<String>> {
+        val s = state.value.settings
+        if (preset.matches(s.baseURL, s.apiKey) && state.value.models.isNotEmpty()) {
+            return Result.success(state.value.models)
+        }
+        if (!preset.keyReadable) {
+            return Result.failure(IllegalStateException(text(R.string.notice_preset_key_unreadable, preset.name)))
+        }
+        if (cleartextBlocked(preset.baseURL)) {
+            return Result.failure(IllegalStateException(text(R.string.error_cleartext_blocked)))
+        }
+        return try {
+            Result.success(
+                withContext(Dispatchers.IO) {
+                    client.listModels(OpenAiClient.Config(preset.baseURL, preset.apiKey, "")).map { it.id }
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.userMessage(app), e))
+        }
+    }
 
     /**
      * Runs a credential write, which fails as a unit if the Keystore is

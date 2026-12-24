@@ -52,7 +52,7 @@ internal fun EndpointPresetSheet(
     ) { preset ->
         PresetRow(
             name = preset.name,
-            active = preset.baseURL == activeBaseURL && preset.keyReadable && preset.apiKey == activeApiKey,
+            active = preset.matches(activeBaseURL, activeApiKey),
             editLabel = stringResource(R.string.action_rename),
             onApply = { onApply(preset) },
             onEdit = { onRename(preset) },

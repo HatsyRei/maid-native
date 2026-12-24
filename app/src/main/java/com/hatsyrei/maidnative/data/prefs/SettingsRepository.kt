@@ -17,6 +17,7 @@ import com.hatsyrei.maidnative.data.remote.Endpoints
 import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.ConversationDefaults
+import com.hatsyrei.maidnative.domain.EndpointModels
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.PromptPresets
 import com.hatsyrei.maidnative.domain.Sampling
@@ -150,7 +151,13 @@ class SettingsRepository(private val context: Context) {
          */
         val storedKey: String = "",
         val keyReadable: Boolean = true,
-    )
+        /** What the user set for the models this endpoint serves. */
+        val models: EndpointModels = EndpointModels(),
+    ) {
+        /** Whether this is the endpoint the app is pointed at; there is no stored "active" id. */
+        fun matches(baseURL: String, apiKey: String): Boolean =
+            this.baseURL == baseURL && keyReadable && this.apiKey == apiKey
+    }
 
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
         val baseURL = prefs[KEY_BASE_URL] ?: DEFAULT_BASE_URL
@@ -483,6 +490,11 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun deletePreset(id: String) = editPresets { presets -> presets.filterNot { it.id == id } }
 
+    /** Applied to what is stored, so two quick edits in a row cannot undo each other. */
+    suspend fun editEndpointModels(id: String, transform: (EndpointModels) -> EndpointModels) = editPresets { presets ->
+        presets.map { if (it.id == id) it.copy(models = transform(it.models)) else it }
+    }
+
     /**
      * Switches the live endpoint in a single write, so the settings collector
      * sees one emission and fires one model fetch rather than two. Base URL and
@@ -546,6 +558,7 @@ class SettingsRepository(private val context: Context) {
                     apiKey = apiKey ?: "",
                     storedKey = storedKey,
                     keyReadable = apiKey != null,
+                    models = EndpointModels.decode(entry.optJSONObject(FIELD_MODELS)),
                 )
             }
         }.getOrDefault(emptyList())
@@ -615,7 +628,8 @@ class SettingsRepository(private val context: Context) {
                     .put(FIELD_ID, it.id)
                     .put(FIELD_NAME, it.name)
                     .put(FIELD_BASE_URL, it.baseURL)
-                    .put(FIELD_API_KEY, it.storedKey.ifEmpty { SecretCipher.encode(it.apiKey) }),
+                    .put(FIELD_API_KEY, it.storedKey.ifEmpty { SecretCipher.encode(it.apiKey) })
+                    .putOpt(FIELD_MODELS, it.models.encode()),
             )
         }
         return array.toString()
@@ -716,6 +730,7 @@ class SettingsRepository(private val context: Context) {
         private const val FIELD_NAME = "name"
         private const val FIELD_BASE_URL = "baseURL"
         private const val FIELD_API_KEY = "apiKey"
+        private const val FIELD_MODELS = "models"
         private const val FIELD_URL = "url"
         private const val FIELD_TOKEN = "token"
         private const val FIELD_ENABLED = "enabled"

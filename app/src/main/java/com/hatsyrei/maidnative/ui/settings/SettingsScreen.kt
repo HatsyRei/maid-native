@@ -67,6 +67,7 @@ import com.hatsyrei.maidnative.domain.tools.SearchEngine
 import com.hatsyrei.maidnative.ui.chat.ChatUiState
 import com.hatsyrei.maidnative.ui.chat.ConfirmDialog
 import com.hatsyrei.maidnative.ui.chat.ModelSelector
+import com.hatsyrei.maidnative.ui.chat.rememberShownModels
 import com.hatsyrei.maidnative.ui.icons.BookmarksIcon
 import kotlinx.coroutines.flow.collectLatest
 
@@ -80,6 +81,7 @@ fun SettingsScreen(
     searchEngines: List<SearchEngine>,
     actions: SettingsActions,
     onBack: () -> Unit,
+    onOpenModels: () -> Unit,
 ) {
     val baseURL = rememberTextFieldState(state.settings.baseURL)
     val apiKey = rememberTextFieldState(state.settings.apiKey)
@@ -221,6 +223,15 @@ fun SettingsScreen(
                 )
             }
 
+            NavigationRow(
+                title = stringResource(R.string.models_title),
+                summary = stringResource(R.string.endpoint_advanced_summary),
+                onClick = {
+                    focusManager.clearFocus()
+                    onOpenModels()
+                },
+            )
+
             Spacer(Modifier.height(8.dp))
 
             Text(stringResource(R.string.settings_model), style = MaterialTheme.typography.titleMedium)
@@ -235,9 +246,10 @@ fun SettingsScreen(
                 )
             } else {
                 ModelSelector(
-                    models = state.models,
+                    models = rememberShownModels(state),
                     selected = state.settings.model,
                     onSelect = actions.setModel,
+                    names = state.endpointModels.names,
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

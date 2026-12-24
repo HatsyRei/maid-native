@@ -35,6 +35,48 @@
     <string name="thinking_reset_levels">重置</string>
     <string name="thinking_replay">保留思考内容</string>
     <string name="thinking_replay_summary">将之前的思考内容发回给模型。</string>
+    <!-- 已保存接口的模型设置 -->
+    <string name="models_title">高级设置</string>
+    <string name="endpoint_advanced_summary">高级接口配置</string>
+    <string name="models_no_presets">这些设置属于已保存的接口。请先通过书签按钮保存当前接口。</string>
+    <string name="models_whitelist">白名单模式</string>
+    <string name="models_whitelist_summary">未配置的模型将被隐藏</string>
+    <string name="models_empty">尚未配置任何模型。点击 + 添加模型以设置名称、大小或隐藏。</string>
+    <string name="models_filter">筛选</string>
+    <string name="models_col_model">模型</string>
+    <string name="models_col_context">上下文</string>
+    <string name="models_col_effort">强度</string>
+    <string name="models_unset">—</string>
+    <string name="models_not_listed">未列出</string>
+    <string name="models_levels_none">无</string>
+    <string name="models_hide">从模型列表中隐藏</string>
+    <string name="models_show">在模型列表中显示</string>
+    <string name="models_add">添加模型</string>
+    <string name="models_add_confirm">添加</string>
+    <string name="models_search">搜索模型</string>
+    <string name="models_search_clear">清除搜索</string>
+    <string name="models_hide_confirm">隐藏</string>
+    <string name="models_levels_set">强度等级:%1$s</string>
+    <string name="models_levels_unset">强度等级:全局</string>
+    <string name="models_add_none">该接口列出的所有模型都已有对应行。</string>
+    <string name="models_select_all">全选</string>
+    <string name="models_select_none">全不选</string>
+    <string name="models_select">选择</string>
+    <string name="models_show_action">显示</string>
+    <string name="models_remove_many_title">移除行</string>
+    <plurals name="models_selected">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
+    <plurals name="models_remove_many">
+        <item quantity="other">清除此接口上为 %d 个模型设置的内容?</item>
+    </plurals>
+    <string name="models_name_title">显示名称</string>
+    <string name="models_name_description">代替模型名称显示。</string>
+    <string name="models_context_description">该接口为此模型提供的上下文窗口(token 数)。留空表示不设置。</string>
+    <string name="models_levels_title">强度等级</string>
+    <string name="models_remove">移除</string>
+    <string name="models_remove_title">移除行</string>
+    <string name="models_remove_message">清除此接口上为 %1$s 设置的内容?</string>
 
     <!-- Chat section -->
     <string name="settings_chat">聊天</string>

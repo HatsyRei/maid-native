@@ -17,6 +17,7 @@
     <string name="properties_conversation_size">上下文大小</string>
     <string name="properties_context_size">上下文窗口</string>
     <string name="context_size_none">未设置</string>
+    <string name="context_size_from_model">%1$s(模型)</string>
     <string name="context_size_description">此对话应容纳的上下文窗口大小（Token）。对话接近该大小时会显示提醒。留空则不设置。</string>
     <string name="properties_average_speed">平均速度</string>
     <string name="properties_average_response">平均响应时间</string>

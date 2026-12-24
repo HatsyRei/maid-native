@@ -39,6 +39,8 @@ internal fun TextInputDialog(
     /** Whether the trimmed text may be confirmed; by default, anything but blank. */
     valid: (String) -> Boolean = { it.isNotEmpty() },
     placeholder: String? = null,
+    /** A secondary action such as Remove, at the start of the button row. */
+    neutralButton: (@Composable () -> Unit)? = null,
 ) {
     val text = rememberTextFieldState(initial)
     val trimmed = text.text.toString().trim()
@@ -81,5 +83,6 @@ internal fun TextInputDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
+        neutralButton = neutralButton,
     )
 }

@@ -17,6 +17,7 @@
     <string name="properties_conversation_size">Conversation size</string>
     <string name="properties_context_size">Context size</string>
     <string name="context_size_none">Not set</string>
+    <string name="context_size_from_model">%1$s (model)</string>
     <string name="context_size_description">The context window this chat should fit, in tokens. A warning shows as the conversation nears it. Leave empty for none.</string>
     <string name="properties_average_speed">Average speed</string>
     <string name="properties_average_response">Average response</string>

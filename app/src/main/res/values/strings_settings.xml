@@ -35,6 +35,50 @@
     <string name="thinking_reset_levels">Reset</string>
     <string name="thinking_replay">Preserve thinking</string>
     <string name="thinking_replay_summary">Sends earlier thinking back to the model.</string>
+    <!-- Per-model settings of saved endpoints -->
+    <string name="models_title">Advanced</string>
+    <string name="endpoint_advanced_summary">Advanced endpoint configuration</string>
+    <string name="models_no_presets">These settings belong to a saved endpoint. Save this one from the bookmark button first.</string>
+    <string name="models_whitelist">Whitelist mode</string>
+    <string name="models_whitelist_summary">Unconfigured models will be hidden</string>
+    <string name="models_empty">No models configured yet. Tap + to add models to name, size or hide.</string>
+    <string name="models_filter">Filter</string>
+    <string name="models_col_model">Model</string>
+    <string name="models_col_context">Context</string>
+    <string name="models_col_effort">Effort</string>
+    <string name="models_unset">—</string>
+    <string name="models_not_listed">not listed</string>
+    <string name="models_levels_none">none</string>
+    <string name="models_hide">Hide from the model list</string>
+    <string name="models_show">Show in the model list</string>
+    <string name="models_add">Add models</string>
+    <string name="models_add_confirm">Add</string>
+    <string name="models_search">Search models</string>
+    <string name="models_search_clear">Clear search</string>
+    <string name="models_hide_confirm">Hide</string>
+    <string name="models_levels_set">Effort levels: %1$s</string>
+    <string name="models_levels_unset">Effort levels: global</string>
+    <string name="models_add_none">Every model this endpoint lists already has a row.</string>
+    <string name="models_select_all">Select all</string>
+    <string name="models_select_none">Select none</string>
+    <string name="models_select">Select</string>
+    <string name="models_show_action">Show</string>
+    <string name="models_remove_many_title">Remove rows</string>
+    <plurals name="models_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="models_remove_many">
+        <item quantity="one">Forget what is set for %d model on this endpoint?</item>
+        <item quantity="other">Forget what is set for %d models on this endpoint?</item>
+    </plurals>
+    <string name="models_name_title">Display name</string>
+    <string name="models_name_description">Shown in place of model name.</string>
+    <string name="models_context_description">The context window this endpoint gives the model, in tokens. Leave empty for none.</string>
+    <string name="models_levels_title">Effort levels</string>
+    <string name="models_remove">Remove</string>
+    <string name="models_remove_title">Remove row</string>
+    <string name="models_remove_message">Forget what is set for %1$s on this endpoint?</string>
 
     <!-- Chat section -->
     <string name="settings_chat">Chat</string>

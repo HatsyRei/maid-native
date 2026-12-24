@@ -57,6 +57,7 @@ Click any screenshot to view it full size.</sub>
 - Works with any OpenAI-compatible endpoint
 - Easy LAN scan to quickly find server hosted locally
 - Endpoint presets and a quick model picker
+- Per-model display names, context sizes, effort levels and hiding for saved endpoints
 - Optional sampling and penalty controls, left to the server unless set
 - Saved system prompts
 

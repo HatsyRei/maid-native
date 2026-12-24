@@ -329,6 +329,7 @@ fun ChatScreen(
                 title = current.title,
                 stats = stats,
                 contextSize = ContextLimit.of(state.mappings[current.id]),
+                modelContextSize = state.endpointModels.contextSize(state.settings.model),
                 files = files,
                 grantedFiles = state.grantedFiles,
                 onOpenFile = { viewingFile = current.id to it },
@@ -386,7 +387,8 @@ private fun ChatScaffold(
     }
     val stats = remember(thread) { ChatStats.of(thread) }
     val canCompact = !state.busy && Compaction.canFollow(thread)
-    val limit = ContextLimit.of(thread.firstOrNull())
+    // The chat's own limit holds whatever model it is talking to; without one, the model's size stands in.
+    val limit = ContextLimit.of(thread.firstOrNull()) ?: state.endpointModels.contextSize(state.settings.model)
     val level = ContextLimit.level(stats.conversationTokens, limit)
     val dismissed = openRoot?.let { state.dismissedWarnings[it] } ?: 0
     // Falling below a dismissed level (a compaction, a deletion) re-arms it.
@@ -404,9 +406,10 @@ private fun ChatScaffold(
                 title = {
                     if (state.models.isNotEmpty()) {
                         ModelSelector(
-                            models = state.models,
+                            models = rememberShownModels(state),
                             selected = state.settings.model,
                             onSelect = actions.selectModel,
+                            names = state.endpointModels.names,
                         )
                     }
                 },
@@ -651,10 +654,17 @@ private fun ChatScaffold(
                 onCompact = actions.compact,
                 onWriteCompaction = { onDialog(ChatDialog.WriteCompaction) },
                 thinking = ChatThinking.of(thread.firstOrNull()),
-                globalThinking = state.settings.thinking,
-                thinkingLevels = state.settings.thinkingLevels,
+                globalThinking = state.endpointModels.thinking(state.settings.model, state.settings.thinking),
+                thinkingLevels = state.endpointModels.levels(state.settings.model, state.settings.thinkingLevels),
                 onThinking = actions.setChatThinking,
             )
         }
     }
 }
+
+/** The models the pickers list: the hidden ones left out, the one in use kept. */
+@Composable
+internal fun rememberShownModels(state: ChatUiState): List<String> =
+    remember(state.models, state.endpointModels, state.settings.model) {
+        state.endpointModels.visible(state.models, state.settings.model)
+    }

@@ -46,6 +46,8 @@ internal fun ChatPropertiesDialog(
     title: String,
     stats: ChatStats,
     contextSize: Int?,
+    /** The active model's size from its endpoint's model settings, which stands in while [contextSize] is unset. */
+    modelContextSize: Int?,
     files: List<LinkedFile>,
     grantedFiles: Set<String>?,
     onOpenFile: (LinkedFile) -> Unit,
@@ -79,6 +81,12 @@ internal fun ChatPropertiesDialog(
                 StatRow(
                     stringResource(R.string.properties_context_size),
                     contextSize?.let { pluralStringResource(R.plurals.properties_tokens, it, it.formatted()) }
+                        ?: modelContextSize?.let {
+                            stringResource(
+                                R.string.context_size_from_model,
+                                pluralStringResource(R.plurals.properties_tokens, it, it.formatted()),
+                            )
+                        }
                         ?: stringResource(R.string.context_size_none),
                     onEdit = { editingSize = true },
                 )

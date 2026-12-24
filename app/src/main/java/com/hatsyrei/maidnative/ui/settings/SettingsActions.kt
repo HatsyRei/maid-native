@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
 import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
+import com.hatsyrei.maidnative.domain.EndpointModels
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.McpServer
@@ -39,6 +40,8 @@ class SettingsActions(
     val applyPreset: (EndpointPreset) -> Unit,
     val renamePreset: (id: String, name: String) -> Unit,
     val deletePreset: (String) -> Unit,
+    val editEndpointModels: (presetId: String, transform: (EndpointModels) -> EndpointModels) -> Unit,
+    val listModels: suspend (EndpointPreset) -> Result<List<String>>,
     val setAccentColor: (Int) -> Unit,
     val setTintSurfaces: (Boolean) -> Unit,
     val setAvatarSize: (Int) -> Unit,
