@@ -1,0 +1,6 @@
+- Per-model settings for saved endpoints: open Settings > Endpoint > Advanced to give models a display name, a context size and their own thinking levels.
+- Hide models you never use, or turn on Whitelist mode to show only the ones you've configured.
+- Long-press a row to select many models at once, then hide, show or remove them together.
+- A model's own thinking levels replace the global ones in the + menu. Without them, nothing changes.
+- Chats without their own context size now warn against the model's.
+- Long menus now show a scroll thumb, so it's clear there's more.
