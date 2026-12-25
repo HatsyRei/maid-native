@@ -69,4 +69,13 @@
     <string name="prompt_replace_title">Replace system prompt</string>
     <string name="prompt_replace_message">This chat\'s current system prompt isn\'t saved and will be lost. To keep it, cancel and save it first.</string>
     <string name="prompt_replace_confirm">Replace</string>
+
+    <!-- Sheet shown when another app shares content to this one -->
+    <string name="share_title">Share to…</string>
+    <string name="share_existing">Existing…</string>
+    <string name="share_choose_model">Model</string>
+    <string name="share_models_loading">Loading models…</string>
+    <string name="share_models_unavailable">The model list isn\'t available. You can still pick a chat; the current model stays selected.</string>
+    <string name="share_no_model">None of the listed models can take this.</string>
+    <string name="share_unsupported">Files in red can\'t be attached and will be left out. Images, WAV and MP3 audio, and text files are supported.</string>
 </resources>

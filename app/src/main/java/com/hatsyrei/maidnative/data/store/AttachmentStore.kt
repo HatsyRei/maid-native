@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
 import com.hatsyrei.maidnative.domain.Attachment
+import com.hatsyrei.maidnative.domain.ShareTypes
 import com.hatsyrei.maidnative.domain.TextFiles
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import org.json.JSONArray
@@ -15,6 +16,9 @@ import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+
+/** A file another app shared, not copied yet; [kind] is null when it cannot be attached. */
+data class SharedFile(val uri: Uri, val name: String, val kind: Attachment.Kind?)
 
 /**
  * Copies user-picked attachments into app storage and hands back descriptors.
@@ -56,6 +60,12 @@ class AttachmentStore(private val context: Context) {
                 }
             }
         }.getOrElse { ImportResult.Failure(unreadable(source.name)) }
+    }
+
+    /** Names a shared file and says what it would be attached as, without copying it. */
+    fun identify(uri: Uri): SharedFile {
+        val name = listing(uri).name
+        return SharedFile(uri, name, ShareTypes.kindOf(name, context.contentResolver.getType(uri)))
     }
 
     fun delete(attachments: Iterable<Attachment>) {
@@ -234,7 +244,19 @@ class AttachmentStore(private val context: Context) {
         val size: Long,
     )
 
+    private class Listing(val name: String, val size: Long)
+
     private fun describe(uri: Uri, kind: Attachment.Kind): Source {
+        val listing = listing(uri)
+        return Source(
+            kind = kind,
+            name = listing.name,
+            mime = context.contentResolver.getType(uri) ?: defaultMime(kind),
+            size = listing.size,
+        )
+    }
+
+    private fun listing(uri: Uri): Listing {
         var name: String? = null
         var size = -1L
         val _ = runCatching {
@@ -249,13 +271,7 @@ class AttachmentStore(private val context: Context) {
                 }
             }
         }
-        val mime = context.contentResolver.getType(uri) ?: defaultMime(kind)
-        return Source(
-            kind = kind,
-            name = name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "attachment",
-            mime = mime,
-            size = size,
-        )
+        return Listing(name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "attachment", size)
     }
 
     private fun defaultMime(kind: Attachment.Kind): String = when (kind) {

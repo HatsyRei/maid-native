@@ -646,6 +646,8 @@ private fun ChatScaffold(
                 onLinkFiles = actions.linkFiles,
                 onRemoveFile = actions.removePendingFile,
                 onOpenAttachment = onOpenAttachment,
+                sharedText = state.sharedText,
+                onTakeSharedText = actions.takeSharedText,
                 onSubmit = actions.submit,
                 onStop = actions.stop,
                 prefill = state.pendingPrefill,

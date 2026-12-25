@@ -21,6 +21,8 @@ class ChatActions(
     val stop: () -> Unit,
     val attach: (Uri, Attachment.Kind) -> Unit,
     val removeAttachment: (Attachment) -> Unit,
+    /** The composer has put the shared text in its field. */
+    val takeSharedText: () -> Unit,
     val saveAttachment: (Attachment, Uri) -> Unit,
     val linkFiles: (uris: List<Uri>, created: Boolean) -> Unit,
     val removePendingFile: (LinkedFile) -> Unit,

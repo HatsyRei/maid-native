@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -95,6 +96,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.domain.Attachment
 import com.hatsyrei.maidnative.domain.Modalities
+import com.hatsyrei.maidnative.domain.ShareTypes
 import com.hatsyrei.maidnative.domain.TextFiles
 import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.domain.tools.LinkedFile
@@ -162,6 +164,8 @@ internal fun Composer(
     onOpenAttachment: (Attachment) -> Unit,
     onSubmit: (String) -> Unit,
     onStop: () -> Unit,
+    sharedText: String = "",
+    onTakeSharedText: () -> Unit = {},
     prefill: String = "",
     onPrefill: (String) -> Unit = {},
     canCompact: Boolean = false,
@@ -175,6 +179,16 @@ internal fun Composer(
 ) {
     val input = rememberTextFieldState()
     val text = input.text
+    LaunchedEffect(sharedText) {
+        if (sharedText.isEmpty()) return@LaunchedEffect
+        // After whatever was already typed, which stays.
+        input.edit {
+            if (asCharSequence().isNotBlank()) append("\n\n")
+            append(sharedText)
+            placeCursorAtEnd()
+        }
+        onTakeSharedText()
+    }
     val canSend = enabled && (text.isNotBlank() || attachments.isNotEmpty() || files.isNotEmpty())
     val active = busy || canSend
 
@@ -557,7 +571,7 @@ private fun AttachButton(
                 enabled = modalities.audio.permitted,
                 onClick = {
                     open = false
-                    audioPicker.launch(AUDIO_MIME_TYPES)
+                    audioPicker.launch(ShareTypes.AUDIO_MIME)
                 },
             )
             MenuOption(
@@ -753,7 +767,7 @@ internal fun AttachmentChips(
 }
 
 @Composable
-private fun RemovableChip(
+internal fun RemovableChip(
     label: String,
     removeDescription: String,
     onRemove: () -> Unit,
@@ -813,7 +827,3 @@ private class AboveAnchorPositionProvider(private val gap: Int) : PopupPositionP
             .coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)),
     )
 }
-
-// llama.cpp decodes only wav and mp3, so offering anything else guarantees a
-// rejected request. Providers disagree on the wav spelling, hence both.
-private val AUDIO_MIME_TYPES = arrayOf("audio/wav", "audio/x-wav", "audio/mpeg")

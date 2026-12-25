@@ -1,7 +1,10 @@
 package com.hatsyrei.maidnative
 
 import android.content.ComponentCallbacks2
+import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,11 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hatsyrei.maidnative.data.prefs.AppLocale
 import com.hatsyrei.maidnative.ui.chat.ChatActions
 import com.hatsyrei.maidnative.ui.chat.ChatScreen
 import com.hatsyrei.maidnative.ui.chat.ChatViewModel
+import com.hatsyrei.maidnative.ui.chat.ShareSheet
 import com.hatsyrei.maidnative.ui.chat.clearThumbnailCache
 import com.hatsyrei.maidnative.ui.markdown.clearMarkdownParseCache
 import com.hatsyrei.maidnative.ui.settings.SettingsActions
@@ -47,6 +52,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A recreated activity still holds the intent it was started with.
+        if (savedInstanceState == null) receiveShare(intent)
         setContent {
             val theme by viewModel.theme.collectAsStateWithLifecycle()
             MaidNativeTheme(theme) {
@@ -55,6 +62,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShare(intent)
+    }
+
+    /** Hands content shared from another app to the view model; any other intent is ignored. */
+    private fun receiveShare(intent: Intent) {
+        // Reopened from Recents, the task replays the share that first started it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // The extras are another app's, so unreadable ones are dropped.
+        val uris = runCatching {
+            when (intent.action) {
+                Intent.ACTION_SEND ->
+                    listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+                Intent.ACTION_SEND_MULTIPLE ->
+                    IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                else -> return
+            }
+        }.getOrDefault(emptyList())
+            // A file:// path would be opened as this app, private storage included.
+            .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        val text = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }.getOrNull().orEmpty()
+        if (uris.isNotEmpty() || text.isNotBlank()) viewModel.receiveShare(uris, text)
     }
 
     // A grant can be revoked while the app is away, e.g. by deleting the file in a file manager.
@@ -100,6 +132,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             stop = viewModel::stop,
             attach = viewModel::attach,
             removeAttachment = viewModel::removeAttachment,
+            takeSharedText = viewModel::takeSharedText,
             saveAttachment = viewModel::saveAttachment,
             linkFiles = viewModel::linkFiles,
             removePendingFile = viewModel::removePendingFile,
@@ -245,5 +278,19 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
                 }
             }
         }
+    }
+    // Over whichever screen is open, so cancelling leaves the user where they were.
+    val share = state.share
+    if (share != null && state.loaded) {
+        ShareSheet(
+            share = share,
+            state = state,
+            onAccept = { rootId, model ->
+                viewModel.acceptShare(rootId, model)
+                screen = Screen.Chat
+            },
+            onChange = viewModel::updateShare,
+            onDismiss = viewModel::dismissShare,
+        )
     }
 }

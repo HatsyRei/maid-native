@@ -24,6 +24,15 @@ data class Modalities(
     val vision: Support = Support.UNKNOWN,
     val audio: Support = Support.UNKNOWN,
 ) {
+    /** False only when the endpoint positively denied one of [kinds]. */
+    fun permits(kinds: Collection<Attachment.Kind>): Boolean = kinds.all {
+        when (it) {
+            Attachment.Kind.IMAGE -> vision.permitted
+            Attachment.Kind.AUDIO -> audio.permitted
+            Attachment.Kind.TEXT -> true
+        }
+    }
+
     companion object {
         val UNKNOWN = Modalities()
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.RectangleShape
 internal fun SheetListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     supportingContent: @Composable (() -> Unit)? = null,
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
@@ -25,6 +26,7 @@ internal fun SheetListItem(
     ListItem(
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         leadingContent = leadingContent,
         trailingContent = trailingContent,
         supportingContent = supportingContent,

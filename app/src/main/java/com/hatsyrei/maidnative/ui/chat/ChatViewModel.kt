@@ -14,6 +14,7 @@ import com.hatsyrei.maidnative.data.remote.Endpoints
 import com.hatsyrei.maidnative.data.remote.McpClient
 import com.hatsyrei.maidnative.data.remote.OpenAiClient
 import com.hatsyrei.maidnative.data.store.AttachmentStore
+import com.hatsyrei.maidnative.data.store.SharedFile
 import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
@@ -79,6 +80,12 @@ data class ChatUiState(
     val pendingFiles: List<LinkedFile> = emptyList(),
     /** URIs of linked files the app still holds a grant for; null until first read. */
     val grantedFiles: Set<String>? = null,
+    /** False until the stored chats are read and stray files swept; a chat or file added before then could be lost. */
+    val loaded: Boolean = false,
+    /** Content from another app waiting for the user to pick a chat and a model. */
+    val share: Share? = null,
+    /** Shared text on its way into the composer's field, which takes and clears it. */
+    val sharedText: String = "",
     /** What the next reply is made to start with; empty for none. */
     val pendingPrefill: String = "",
     val settings: SettingsRepository.Settings = SettingsRepository.Settings(),
@@ -121,6 +128,19 @@ data class ChatUiState(
      */
     val activeModalities: Modalities
         get() = modalities[settings.model] ?: Modalities.UNKNOWN
+}
+
+/** What another app shared: [files] are only copied once the user picks a chat. */
+@Immutable
+data class Share(val files: List<SharedFile>, val text: String) {
+    val kinds: Set<Attachment.Kind> get() = files.mapNotNullTo(LinkedHashSet()) { it.kind }
+
+    /** Nothing in it can go into a chat. */
+    val empty: Boolean get() = kinds.isEmpty() && text.isBlank()
+
+    /** The ones of [models] that can take everything shared, as far as the endpoint says. */
+    fun models(models: List<String>, modalities: Map<String, Modalities>): List<String> =
+        models.filter { (modalities[it] ?: Modalities.UNKNOWN).permits(kinds) }
 }
 
 /**
@@ -251,6 +271,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value.pendingAttachments.mapTo(referenced) { it.path }
                 attachmentStore.sweep(referenced)
             }
+            _state.update { it.copy(loaded = true) }
             releaseUnlinked()
             // Recorded here rather than at each call site that moves the active
             // root (new/select/delete/first submit).
@@ -557,18 +578,51 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copy a picked file into app storage and stage it on the next message. */
-    fun attach(uri: Uri, kind: Attachment.Kind) {
+    fun attach(uri: Uri, kind: Attachment.Kind) = attach(listOf(uri to kind))
+
+    /** One failure does not stop the rest. */
+    private fun attach(files: List<Pair<Uri, Attachment.Kind>>) {
+        if (files.isEmpty()) return
         viewModelScope.launch {
-            when (val result = withContext(Dispatchers.IO) { attachmentStore.import(uri, kind) }) {
-                is AttachmentStore.ImportResult.Failure ->
-                    _state.update { it.copy(error = result.reason) }
-                is AttachmentStore.ImportResult.Success ->
-                    _state.update {
-                        it.copy(pendingAttachments = it.pendingAttachments + result.attachment, error = null)
-                    }
+            val failures = ArrayList<String>()
+            for ((uri, kind) in files) {
+                when (val result = withContext(Dispatchers.IO) { attachmentStore.import(uri, kind) }) {
+                    is AttachmentStore.ImportResult.Failure -> failures += result.reason
+                    is AttachmentStore.ImportResult.Success ->
+                        _state.update { it.copy(pendingAttachments = it.pendingAttachments + result.attachment) }
+                }
             }
+            _state.update { it.copy(error = failures.joinToString("\n").ifEmpty { null }) }
         }
     }
+
+    /** Hold what another app shared until the user says where it goes; a newer share replaces it. */
+    fun receiveShare(uris: List<Uri>, text: String) {
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { uris.map(attachmentStore::identify) }
+            _state.update { it.copy(share = Share(files, text)) }
+        }
+    }
+
+    /** The waiting share with something taken off it; one with nothing left is dismissed. */
+    fun updateShare(share: Share) =
+        _state.update { it.copy(share = share.takeIf { s -> s.files.isNotEmpty() || s.text.isNotBlank() }) }
+
+    fun dismissShare() = _state.update { it.copy(share = null) }
+
+    /**
+     * Stage the waiting share in chat [rootId], or a new one when null, and
+     * switch to [model] unless it is null. Nothing is sent: the user may still want to add a question.
+     */
+    fun acceptShare(rootId: String?, model: String?) {
+        val share = _state.value.share ?: return
+        if (rootId == null) newChat() else selectChat(rootId)
+        if (model != null && model != _state.value.settings.model) settingsController.setModel(model)
+        _state.update { it.copy(share = null, sharedText = share.text) }
+        attach(share.files.mapNotNull { file -> file.kind?.let { file.uri to it } })
+    }
+
+    fun takeSharedText() = _state.update { it.copy(sharedText = "") }
 
     fun removeAttachment(attachment: Attachment) {
         _state.update { it.copy(pendingAttachments = it.pendingAttachments - attachment) }

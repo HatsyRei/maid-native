@@ -67,4 +67,13 @@
     <string name="prompt_replace_title">替换系统提示词</string>
     <string name="prompt_replace_message">当前会话的系统提示词尚未保存，替换后将丢失。如需保留，请取消并先保存。</string>
     <string name="prompt_replace_confirm">替换</string>
+
+    <!-- Sheet shown when another app shares content to this one -->
+    <string name="share_title">分享到…</string>
+    <string name="share_existing">已有会话…</string>
+    <string name="share_choose_model">模型</string>
+    <string name="share_models_loading">正在加载模型…</string>
+    <string name="share_models_unavailable">无法获取模型列表。仍可选择会话，并继续使用当前模型。</string>
+    <string name="share_no_model">列表中没有支持此内容的模型。</string>
+    <string name="share_unsupported">红色文件无法添加为附件，将被忽略。支持图片、WAV 和 MP3 音频以及文本文件。</string>
 </resources>
