@@ -339,6 +339,7 @@ internal fun ModelProfilesScreen(
                 editing = null
             },
             description = stringResource(R.string.models_name_description),
+            subject = e.id,
             valid = { true },
             neutralButton = {
                 TextButton(onClick = { editing = Editing.Remove(e.id) }) {
@@ -356,6 +357,7 @@ internal fun ModelProfilesScreen(
                 editing = null
             },
             description = stringResource(R.string.models_context_description),
+            subject = e.id,
             placeholder = stringResource(R.string.context_size_none),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             valid = { it.isEmpty() || ContextLimit.parse(it) != null },

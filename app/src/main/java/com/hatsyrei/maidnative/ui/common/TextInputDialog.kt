@@ -13,6 +13,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 
@@ -41,6 +43,8 @@ internal fun TextInputDialog(
     placeholder: String? = null,
     /** A secondary action such as Remove, at the start of the button row. */
     neutralButton: (@Composable () -> Unit)? = null,
+    /** What is being edited, such as a model id, in a single monospace line right above the field. */
+    subject: String? = null,
 ) {
     val text = rememberTextFieldState(initial)
     val trimmed = text.text.toString().trim()
@@ -54,6 +58,16 @@ internal fun TextInputDialog(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (subject != null) {
+                    Text(
+                        text = subject,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                        modifier = Modifier.padding(top = if (description != null) 12.dp else 0.dp),
                     )
                 }
                 OutlinedTextField(
@@ -71,7 +85,13 @@ internal fun TextInputDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = if (description != null) 12.dp else 0.dp),
+                        .padding(
+                            top = when {
+                                subject != null -> 8.dp
+                                description != null -> 12.dp
+                                else -> 0.dp
+                            },
+                        ),
                 )
             }
         },
