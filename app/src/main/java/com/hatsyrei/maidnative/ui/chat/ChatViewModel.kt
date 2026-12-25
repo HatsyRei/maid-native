@@ -139,6 +139,8 @@ data class StreamingText(
     /** Which of [retries] the request in flight is waiting on; 0 when it is not retrying. */
     val retry: Int = 0,
     val retries: Int = 0,
+    /** Why the attempt [retry] replaces failed, as told to the user. */
+    val retryReason: String? = null,
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
@@ -922,6 +924,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             calls = update.calls ?: live.calls,
                             awaiting = update.awaiting ?: live.awaiting,
                             retry = update.retry ?: live.retry,
+                            retryReason = if (update.retry != null) update.retryCause?.userMessage() else live.retryReason,
                         )
                     }
                 }

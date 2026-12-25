@@ -376,6 +376,17 @@ internal fun MessageItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            val reason = retrying?.retryReason
+            if (!reason.isNullOrBlank()) {
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         } else if (streamingState != null) {
             // Actively streaming: render from the incrementally parsed state so
             // each token re-parses only the trailing block, not the whole reply.

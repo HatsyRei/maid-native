@@ -38,6 +38,8 @@ internal class StreamUpdate(
     val awaiting: Set<String>?,
     /** Which retry the request in flight is waiting on, or 0 once one is accepted. */
     val retry: Int? = null,
+    /** What failed the attempt [retry] replaces; set whenever [retry] is. */
+    val retryCause: Throwable? = null,
 )
 
 /**
@@ -84,6 +86,7 @@ internal class StreamController(
 
     // Which retry of the request in flight is under way; 0 when none is.
     private var retry = 0
+    private var retryCause: Throwable? = null
     private var publishedRetry = 0
 
     // Where the request in flight started writing into [content].
@@ -191,7 +194,7 @@ internal class StreamController(
                         var caught: Throwable? = null
                         client.streamChat(config, conversation, offered, pendingText, pendingCalls, onAccepted = {
                             accepted.set(true)
-                            if (setRetry(0, gen)) pending.trySend(Unit)
+                            if (setRetry(0, null, gen)) pending.trySend(Unit)
                         })
                             // UNLIMITED rather than the default 64-slot buffer: the SSE
                             // listener publishes with `trySend`, which silently drops a
@@ -208,7 +211,7 @@ internal class StreamController(
                     val failed = failure ?: break
                     if (accepted.get() || attempt >= retry.retries || !Retry.isRetryable(failed)) break
                     attempt++
-                    if (setRetry(attempt, gen)) pending.trySend(Unit)
+                    if (setRetry(attempt, failed, gen)) pending.trySend(Unit)
                     delay(Retry.delayMs(attempt, failed, retry))
                     // The time to the first token is the accepted request's, not the wait's.
                     synchronized(lock) { startedAt = SystemClock.elapsedRealtime() }
@@ -341,6 +344,7 @@ internal class StreamController(
         publishedGatesVersion = 0
         signal = null
         retry = 0
+        retryCause = null
         publishedRetry = 0
         roundStart = 0
         deltas.clear()
@@ -353,9 +357,10 @@ internal class StreamController(
     }
 
     /** False when nothing changed, or [gen] belongs to a superseded stream. */
-    private fun setRetry(value: Int, gen: Int): Boolean = synchronized(lock) {
+    private fun setRetry(value: Int, cause: Throwable?, gen: Int): Boolean = synchronized(lock) {
         if (gen != generation || retry == value) return false
         retry = value
+        retryCause = cause
         true
     }
 
@@ -418,6 +423,7 @@ internal class StreamController(
             calls = if (callsChanged) calls.toMap() else null,
             awaiting = if (gatesChanged) gates.filterValues { !it.isCompleted }.keys.toSet() else null,
             retry = if (retryChanged) retry else null,
+            retryCause = if (retryChanged) retryCause else null,
         )
     }
 
