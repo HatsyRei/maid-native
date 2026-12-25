@@ -257,9 +257,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         RunJavaScript.attach(app)
         viewModelScope.launch {
             val loaded = repo.load(legacyFile)
-            val roots = MessageTree.getRoots(loaded)
+            val roots = MessageTree.getRootsByRecency(loaded)
             // Reopen whatever chat the last session ended on; fall back to the
-            // first conversation if it has since been deleted.
+            // most recent conversation if it has since been deleted.
             val remembered = settingsRepo.activeChat.first()
             val root = roots.firstOrNull { it.id == remembered }?.id ?: roots.firstOrNull()?.id
             _state.update { it.copy(mappings = loaded, root = root) }
@@ -858,7 +858,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Remove [id] and its descendants. When that takes the active conversation
      * with it — either because [id] *is* the active root, or because the whole
-     * thread went with it — fall back to the first remaining root. Both cases
+     * thread went with it — fall back to the most recent one left. Both cases
      * reduce to "the active root is no longer in the tree", so conversation and
      * message deletion are the same operation.
      */
@@ -870,7 +870,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         pruneOrphans(current, next)
         val active = _state.value.root
         val root = if (active != null && active !in next) {
-            MessageTree.getRoots(next).firstOrNull()?.id
+            MessageTree.getRootsByRecency(next).firstOrNull()?.id
         } else {
             active
         }

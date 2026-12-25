@@ -142,7 +142,7 @@ internal fun ShareSheet(
             }
             HorizontalDivider(Modifier.padding(top = 4.dp))
 
-            val roots = remember(state.mappings) { MessageTree.getRoots(state.mappings) }
+            val roots = remember(state.mappings) { MessageTree.getRootsByRecency(state.mappings) }
             val defaultTitle = stringResource(R.string.drawer_default_chat_title)
             var expanded by rememberSaveable { mutableStateOf(false) }
             SheetListItem(

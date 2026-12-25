@@ -51,6 +51,27 @@ class MessageTreeTest {
     }
 
     @Test
+    fun getRootsByRecency_putsTheChatWithTheNewestMessageFirst() {
+        fun order(m: Mappings) = MessageTree.getRootsByRecency(m).map { it.id }
+
+        var m = linear()
+        m = MessageTree.addNode(m, "s2", "system", "sys")
+        assertEquals(listOf("s2", "s"), order(m))
+
+        m = MessageTree.branchNode(m, "a", "a2", "regenerated")
+        assertEquals(listOf("s", "s2"), order(m))
+
+        m = MessageTree.addNode(m, "u2", "user", "hello", "s2", "s2")
+        assertEquals(listOf("s2", "s"), order(m))
+
+        // Changing what is already there is not a new message.
+        m = MessageTree.updateContent(m, "s", { it }, { it + ("title" to "Renamed") })
+        m = MessageTree.updateContent(m, "a2", { "edited" })
+        m = MessageTree.lastChild(m, "u")
+        assertEquals(listOf("s2", "s"), order(m))
+    }
+
+    @Test
     fun updateContent_appends() {
         var m = linear()
         m = MessageTree.updateContent(m, "a", { it + "Hi" })

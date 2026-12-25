@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -35,9 +36,11 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -173,7 +176,19 @@ internal fun DrawerContent(
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
                 // New chats store the English default; show it in the UI language everywhere.
                 val defaultTitle = stringResource(R.string.drawer_default_chat_title)
+                val listState = rememberLazyListState()
+                // The list holds on to the row it was showing first, which would
+                // leave a chat that just moved to the top out of sight above it.
+                val top = roots.firstOrNull()?.id
+                var shownTop by rememberSaveable { mutableStateOf(top) }
+                SideEffect {
+                    if (top != shownTop) {
+                        shownTop = top
+                        listState.requestScrollToItem(0)
+                    }
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = LIST_BOTTOM_INSET),
                 ) {

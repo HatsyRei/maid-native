@@ -132,12 +132,12 @@ fun ChatScreen(
         }
     }
 
-    // `getRoots` scans every node of every conversation, and the drawer is
+    // `getRootsByRecency` scans every node of every conversation, and the drawer is
     // composed even while closed, so an inline call would re-scan (and hand the
     // drawer a fresh list instance, defeating skipping) on every streamed token.
     // `mappings` is reference-stable while streaming, so this recomputes only on
     // real tree changes.
-    val roots = remember(state.mappings) { MessageTree.getRoots(state.mappings) }
+    val roots = remember(state.mappings) { MessageTree.getRootsByRecency(state.mappings) }
 
     // One menu at a time across both the message list and the drawer: Compose
     // gives sibling nodes no gesture arbitration, so two simultaneous

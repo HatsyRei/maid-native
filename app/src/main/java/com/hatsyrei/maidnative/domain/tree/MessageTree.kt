@@ -69,6 +69,18 @@ object MessageTree {
     fun getRoots(mappings: Mappings): List<MessageNode> =
         mappings.values.filter { it.root == it.id }
 
+    /**
+     * [getRoots], the chat with the newest message first. A new node always goes
+     * last and an updated one keeps its place, so position alone tells how recent
+     * a message is, in storage too.
+     */
+    fun getRootsByRecency(mappings: Mappings): List<MessageNode> =
+        mappings.values.map { it.root }
+            .asReversed()
+            .distinct()
+            .mapNotNull { mappings[it] }
+            .filter { it.root == it.id }
+
     fun getConversation(mappings: Mappings, root: String): List<MessageNode> {
         val rootNode = getNode(mappings, root) ?: return emptyList()
         val conversation = mutableListOf(rootNode)
