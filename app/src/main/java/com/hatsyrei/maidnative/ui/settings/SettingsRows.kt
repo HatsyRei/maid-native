@@ -29,7 +29,7 @@ internal fun Label(text: String) {
     )
 }
 
-/** A row that opens a page of its own, marked with a trailing arrow. */
+/** A row that leads elsewhere (a page, a dialog, a link), marked with a trailing arrow. */
 @Composable
 internal fun NavigationRow(title: String, summary: String, onClick: () -> Unit) {
     Row(

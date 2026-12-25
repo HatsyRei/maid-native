@@ -147,4 +147,13 @@
     <string name="color_selected">Selected</string>
     <string name="color_picker_title">Accent colour</string>
     <string name="color_select">Select</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_description">A lightweight client for OpenAI-compatible endpoints. No account, no telemetry, no ads.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_report_issue">Report an issue</string>
+    <string name="about_license">Licence</string>
+    <string name="about_license_summary" translatable="false">MIT © 2026 HatsyRei</string>
 </resources>

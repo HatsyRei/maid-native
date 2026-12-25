@@ -357,6 +357,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
 
             DataSection(exportMedia = state.settings.exportMedia, actions = actions)
+
+            Spacer(Modifier.height(8.dp))
+
+            AboutSection()
         }
     }
 
