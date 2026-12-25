@@ -1,0 +1,6 @@
+- Share images, audio, text files and links from other apps straight into a new or existing chat.
+- Recent chats now come first in the drawer. Long-press a chat to pin or archive it; Archived chats is in the drawer's menu.
+- Tool calls are now unlimited by default. To cap them, use Settings > Model > Limit tool calls.
+- Automatic retries now show what went wrong.
+- Context sizes are no longer misread: 128000 shows as 128k, not 125k.
+- Settings > About shows the app version and links.
