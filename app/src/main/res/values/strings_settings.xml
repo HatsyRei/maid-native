@@ -151,7 +151,6 @@
     <!-- About -->
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_description">A lightweight client for OpenAI-compatible endpoints. No account, no telemetry, no ads.</string>
     <string name="about_source">Source code</string>
     <string name="about_report_issue">Report an issue</string>
     <string name="about_license">Licence</string>

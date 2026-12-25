@@ -80,7 +80,6 @@ private fun AboutDialog(version: String, onDismiss: () -> Unit) {
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.about_description))
                 LinkRow(stringResource(R.string.about_source), REPOSITORY)
                 LinkRow(stringResource(R.string.about_report_issue), "$REPOSITORY/issues")
                 LinkRow(

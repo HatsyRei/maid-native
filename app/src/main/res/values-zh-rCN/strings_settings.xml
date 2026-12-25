@@ -148,7 +148,6 @@
     <!-- About -->
     <string name="about_title">关于</string>
     <string name="about_version">版本 %1$s</string>
-    <string name="about_description">适用于 OpenAI 兼容接口的轻量客户端。无需账号，无遥测，无广告。</string>
     <string name="about_source">源代码</string>
     <string name="about_report_issue">反馈问题</string>
     <string name="about_license">许可证</string>
