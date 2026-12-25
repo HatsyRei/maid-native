@@ -359,6 +359,7 @@ private fun DrawerChatItem(
                 Text(
                     text = title,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelLarge,
                     // Dim just the label while pressed as the long-press cue.
                     color = if (menu.pressed) pillTextColor.copy(alpha = 0.5f) else pillTextColor,
@@ -379,10 +380,12 @@ private fun DrawerChatItem(
             touchOffset = menu.touchOffset,
             onDismiss = menu::close,
         ) {
+            // As it was when the menu opened, so the label does not flip while it fades out.
+            val unpin = remember { pinned }
             MenuOption(
-                text = stringResource(if (pinned) R.string.drawer_unpin else R.string.drawer_pin),
+                text = stringResource(if (unpin) R.string.drawer_unpin else R.string.drawer_pin),
                 trailingIcon = { Icon(PushPinIcon, contentDescription = null) },
-                onClick = { menu.close(); onPin(!pinned) },
+                onClick = { menu.close(); onPin(!unpin) },
             )
             MenuOption(
                 text = stringResource(R.string.action_rename),

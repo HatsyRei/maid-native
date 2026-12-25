@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -268,6 +269,7 @@ internal fun TapContextMenu(
     val provider = remember(touchOffset) {
         TapMenuPositionProvider(IntOffset(touchOffset.x.roundToInt(), touchOffset.y.roundToInt()))
     }
+    SideEffect { provider.closing = !expanded }
     MenuPopup(
         expanded = expanded,
         popupPositionProvider = provider,
@@ -332,18 +334,26 @@ internal fun MenuPopup(
  * Centers the popup on [touch] (relative to the popup's anchor) both
  * horizontally and vertically, clamped inside the window.
  */
-private class TapMenuPositionProvider(private val touch: IntOffset) : PopupPositionProvider {
+internal class TapMenuPositionProvider(private val touch: IntOffset) : PopupPositionProvider {
+    /**
+     * Set while the menu fades out. It then stays where it was, as the action
+     * just picked may have moved the item it is anchored to.
+     */
+    var closing = false
+    private var last: IntOffset? = null
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
+        last?.let { if (closing) return it }
         val x = anchorBounds.left + touch.x - popupContentSize.width / 2
         val y = anchorBounds.top + touch.y - popupContentSize.height / 2
         return IntOffset(
             x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
             y.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)),
-        )
+        ).also { last = it }
     }
 }
