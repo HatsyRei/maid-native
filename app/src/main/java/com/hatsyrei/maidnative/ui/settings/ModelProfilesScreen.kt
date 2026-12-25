@@ -793,11 +793,9 @@ private fun SearchField(state: TextFieldState) {
     )
 }
 
-/** 131072 → "128k", 200000 → "200k": binary sizes in binary units, the rest in decimal. */
+/** 128000 → "128k", 131072 → "131k", 2000000 → "2M": decimal units, rounded to the nearest k. */
 internal fun compactTokens(n: Int): String = when {
-    n >= 1 shl 20 && n % (1 shl 20) == 0 -> "${n shr 20}M"
     n >= 1_000_000 && n % 1_000_000 == 0 -> "${n / 1_000_000}M"
-    n >= 1024 && n % 1024 == 0 -> "${n shr 10}k"
     n >= 1000 -> "${(n + 500) / 1000}k"
     else -> n.toString()
 }
