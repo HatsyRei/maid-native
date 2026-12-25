@@ -1,7 +1,9 @@
 package com.hatsyrei.maidnative.ui.chat
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -38,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,15 +58,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
-import com.hatsyrei.maidnative.domain.ChatPins
+import com.hatsyrei.maidnative.domain.ChatList
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import com.hatsyrei.maidnative.ui.icons.AddIcon
+import com.hatsyrei.maidnative.ui.icons.ArchiveIcon
 import com.hatsyrei.maidnative.ui.icons.FileDownloadIcon
 import com.hatsyrei.maidnative.ui.icons.FolderOpenIcon
 import com.hatsyrei.maidnative.ui.icons.InfoOutlineIcon
 import com.hatsyrei.maidnative.ui.icons.PushPinIcon
 import com.hatsyrei.maidnative.ui.icons.SaveAltIcon
+import com.hatsyrei.maidnative.ui.icons.UnarchiveIcon
 
 // The inset is what makes the fade safe: it guarantees the list can always be
 // scrolled far enough for the last entry to clear the gradient, so the two must
@@ -134,10 +141,35 @@ internal fun Modifier.restrictDrawerOpenDrag(enabled: () -> Boolean, fraction: F
         }
     }
 
+/**
+ * Follows the chat that just moved up in [roots]. The list holds on to the row it
+ * was showing first, which would leave that chat out of sight above it. It now
+ * leads either the pinned ones or the rest.
+ */
+@Composable
+private fun rememberChatListState(roots: List<MessageNode>): LazyListState {
+    val listState = rememberLazyListState()
+    val firstUnpinned = roots.indexOfFirst { !ChatList.isPinned(it) }
+    val leading = roots.firstOrNull()?.id to roots.getOrNull(firstUnpinned)?.id
+    var shownLeading by rememberSaveable { mutableStateOf(leading) }
+    SideEffect {
+        if (leading != shownLeading) {
+            val moved = if (leading.first != shownLeading.first) 0 else firstUnpinned
+            shownLeading = leading
+            // The very top, unless so many are pinned that the chat would be below the fold.
+            val above = listState.layoutInfo.visibleItemsInfo.size / 2
+            listState.requestScrollToItem((moved - above).coerceAtLeast(0))
+        }
+    }
+    return listState
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DrawerContent(
-    roots: List<MessageNode>,
+    chats: List<MessageNode>,
+    archive: List<MessageNode>,
+    showArchive: Boolean,
     activeRoot: String?,
     /** A reply is generating, which holds back every edit to the tree. */
     busy: Boolean,
@@ -145,6 +177,8 @@ internal fun DrawerContent(
     onSelect: (String) -> Unit,
     onNewChat: () -> Unit,
     onPin: (String, Boolean) -> Unit,
+    onArchive: (String, Boolean) -> Unit,
+    onShowArchive: (Boolean) -> Unit,
     onRename: (String, String) -> Unit,
     onDeleteChat: (String) -> Unit,
     onExport: (String) -> Unit,
@@ -163,70 +197,79 @@ internal fun DrawerContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                        .padding(start = if (showArchive) 12.dp else 24.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (showArchive) {
+                        IconButton(onClick = { onShowArchive(false) }) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                            )
+                        }
+                    }
                     Text(
-                        text = stringResource(R.string.drawer_title),
+                        text = stringResource(if (showArchive) R.string.drawer_archive_title else R.string.drawer_title),
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    DrawerActionChip(stringResource(R.string.drawer_new_chat), AddIcon, onClick = onNewChat)
-                    DrawerOverflowMenu(onImport = onImport, onBackupAll = onBackupAll)
+                    if (!showArchive) {
+                        DrawerActionChip(stringResource(R.string.drawer_new_chat), AddIcon, onClick = onNewChat)
+                        DrawerOverflowMenu(
+                            onShowArchive = { onShowArchive(true) },
+                            onImport = onImport,
+                            onBackupAll = onBackupAll,
+                        )
+                    }
                 }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
                 // New chats store the English default; show it in the UI language everywhere.
                 val defaultTitle = stringResource(R.string.drawer_default_chat_title)
-                val listState = rememberLazyListState()
-                // The list holds on to the row it was showing first, which would
-                // leave a chat that just moved up out of sight above it. That chat
-                // now leads either the pinned ones or the rest.
-                val firstUnpinned = roots.indexOfFirst { !ChatPins.isPinned(it) }
-                val leading = roots.firstOrNull()?.id to roots.getOrNull(firstUnpinned)?.id
-                var shownLeading by rememberSaveable { mutableStateOf(leading) }
-                SideEffect {
-                    if (leading != shownLeading) {
-                        val moved = if (leading.first != shownLeading.first) 0 else firstUnpinned
-                        shownLeading = leading
-                        // The very top, unless so many are pinned that the chat would be below the fold.
-                        val above = listState.layoutInfo.visibleItemsInfo.size / 2
-                        listState.requestScrollToItem((moved - above).coerceAtLeast(0))
-                    }
-                }
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = LIST_BOTTOM_INSET),
-                ) {
-                    if (roots.isEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.drawer_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(24.dp),
+                // Shared by all rows, so that one just added fades in while the last one
+                // fades out; an animation of its own would start out highlighted.
+                val highlight = updateTransition(activeRoot, label = "activeChat")
+                val chatsState = rememberChatListState(chats)
+                val archiveState = rememberChatListState(archive)
+                val roots = if (showArchive) archive else chats
+                // Two lists, each keeping its own scroll position.
+                key(showArchive) {
+                    LazyColumn(
+                        state = if (showArchive) archiveState else chatsState,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = LIST_BOTTOM_INSET),
+                    ) {
+                        if (roots.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(if (showArchive) R.string.drawer_archive_empty else R.string.drawer_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(24.dp),
+                                )
+                            }
+                        }
+                        items(roots, key = { it.id }) { root ->
+                            val title = chatTitle(root).let {
+                                if (it == ConversationDefaults.CHAT_TITLE) defaultTitle else it
+                            }
+                            DrawerChatItem(
+                                id = root.id,
+                                title = title,
+                                highlight = highlight,
+                                pinned = ChatList.isPinned(root),
+                                archived = showArchive,
+                                busy = busy,
+                                onClick = { onSelect(root.id) },
+                                onPin = { onPin(root.id, it) },
+                                onArchive = { onArchive(root.id, !showArchive) },
+                                onRename = { onRename(root.id, title) },
+                                onDelete = { onDeleteChat(root.id) },
+                                onExport = { onExport(root.id) },
+                                onProperties = { onProperties(root.id, title) },
                             )
                         }
-                    }
-                    items(roots, key = { it.id }) { root ->
-                        val title = chatTitle(root).let {
-                            if (it == ConversationDefaults.CHAT_TITLE) defaultTitle else it
-                        }
-                        DrawerChatItem(
-                            id = root.id,
-                            title = title,
-                            selected = root.id == activeRoot,
-                            pinned = ChatPins.isPinned(root),
-                            busy = busy,
-                            onClick = { onSelect(root.id) },
-                            onPin = { onPin(root.id, it) },
-                            onRename = { onRename(root.id, title) },
-                            onDelete = { onDeleteChat(root.id) },
-                            onExport = { onExport(root.id) },
-                            onProperties = { onProperties(root.id, title) },
-                        )
                     }
                 }
             }
@@ -270,19 +313,34 @@ private fun DrawerActionChip(
 }
 
 /**
- * Import and export-all are rare next to starting a chat, and spelling all three
- * out side by side is what made the header wrap. An overflow glyph is honest where
- * the old bespoke ones were not: it promises only "more here", and the actions
- * behind it are named in words.
+ * The rest is rare next to starting a chat, and spelling it all out side by side
+ * is what made the header wrap. An overflow glyph is honest where the old bespoke
+ * ones were not: it promises only "more here", and the actions behind it are
+ * named in words.
  */
 @Composable
-private fun DrawerOverflowMenu(onImport: () -> Unit, onBackupAll: () -> Unit) {
+private fun DrawerOverflowMenu(onShowArchive: () -> Unit, onImport: () -> Unit, onBackupAll: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.drawer_more_actions))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.drawer_show_archive)) },
+                trailingIcon = {
+                    Icon(
+                        ArchiveIcon,
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = MENU_ICON_GAP),
+                    )
+                },
+                contentPadding = MENU_ITEM_PADDING,
+                onClick = {
+                    open = false
+                    onShowArchive()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_import)) },
                 trailingIcon = {
@@ -321,11 +379,14 @@ private fun DrawerOverflowMenu(onImport: () -> Unit, onBackupAll: () -> Unit) {
 private fun DrawerChatItem(
     id: String,
     title: String,
-    selected: Boolean,
+    /** Moves to the id of the chat that is open. */
+    highlight: Transition<String?>,
     pinned: Boolean,
+    archived: Boolean,
     busy: Boolean,
     onClick: () -> Unit,
     onPin: (Boolean) -> Unit,
+    onArchive: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onExport: () -> Unit,
@@ -333,16 +394,12 @@ private fun DrawerChatItem(
 ) {
     val menu = rememberTapMenu(remember(id) { "chat:$id" })
     // Fade the pill between focused and unfocused states (RN parity).
-    val pillColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-        animationSpec = tween(450),
-        label = "chatPillBg",
-    )
-    val pillTextColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(450),
-        label = "chatPillText",
-    )
+    val pillColor by highlight.animateColor(transitionSpec = { tween(450) }, label = "chatPillBg") { active ->
+        if (active == id) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+    }
+    val pillTextColor by highlight.animateColor(transitionSpec = { tween(450) }, label = "chatPillText") { active ->
+        if (active == id) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    }
     Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -380,12 +437,19 @@ private fun DrawerChatItem(
             touchOffset = menu.touchOffset,
             onDismiss = menu::close,
         ) {
-            // As it was when the menu opened, so the label does not flip while it fades out.
-            val unpin = remember { pinned }
+            if (!archived) {
+                // As it was when the menu opened, so the label does not flip while it fades out.
+                val unpin = remember { pinned }
+                MenuOption(
+                    text = stringResource(if (unpin) R.string.drawer_unpin else R.string.drawer_pin),
+                    trailingIcon = { Icon(PushPinIcon, contentDescription = null) },
+                    onClick = { menu.close(); onPin(!unpin) },
+                )
+            }
             MenuOption(
-                text = stringResource(if (unpin) R.string.drawer_unpin else R.string.drawer_pin),
-                trailingIcon = { Icon(PushPinIcon, contentDescription = null) },
-                onClick = { menu.close(); onPin(!unpin) },
+                text = stringResource(if (archived) R.string.drawer_unarchive else R.string.drawer_archive),
+                trailingIcon = { Icon(if (archived) UnarchiveIcon else ArchiveIcon, contentDescription = null) },
+                onClick = { menu.close(); onArchive() },
             )
             MenuOption(
                 text = stringResource(R.string.action_rename),

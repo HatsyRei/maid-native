@@ -59,7 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
-import com.hatsyrei.maidnative.domain.ChatPins
+import com.hatsyrei.maidnative.domain.ChatList
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.ui.common.SheetListItem
 import com.hatsyrei.maidnative.ui.icons.AddIcon
@@ -142,7 +142,7 @@ internal fun ShareSheet(
             }
             HorizontalDivider(Modifier.padding(top = 4.dp))
 
-            val roots = remember(state.mappings) { ChatPins.listed(state.mappings) }
+            val roots = remember(state.mappings) { ChatList.main(state.mappings) }
             val defaultTitle = stringResource(R.string.drawer_default_chat_title)
             var expanded by rememberSaveable { mutableStateOf(false) }
             SheetListItem(

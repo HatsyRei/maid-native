@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.domain.Attachment
-import com.hatsyrei.maidnative.domain.ChatPins
+import com.hatsyrei.maidnative.domain.ChatList
 import com.hatsyrei.maidnative.domain.ChatStats
 import com.hatsyrei.maidnative.domain.ChatThinking
 import com.hatsyrei.maidnative.domain.ConversationDefaults
@@ -117,9 +117,9 @@ fun ChatScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri -> if (uri != null) actions.backupAllChats(uri) }
 
-    // Back button closes the drawer instead of leaving the app.
+    // Back button leaves the archive, then closes the drawer, instead of leaving the app.
     BackHandler(enabled = drawerState.isOpen) {
-        scope.launch { drawerState.close() }
+        if (state.showArchive) actions.showArchive(false) else scope.launch { drawerState.close() }
     }
 
     // Dismiss the soft keyboard when the drawer opens so it doesn't overlay the
@@ -133,12 +133,13 @@ fun ChatScreen(
         }
     }
 
-    // `ChatPins.listed` scans every node of every conversation, and the drawer is
+    // `ChatList` scans every node of every conversation, and the drawer is
     // composed even while closed, so an inline call would re-scan (and hand the
     // drawer a fresh list instance, defeating skipping) on every streamed token.
     // `mappings` is reference-stable while streaming, so this recomputes only on
     // real tree changes.
-    val roots = remember(state.mappings) { ChatPins.listed(state.mappings) }
+    val chats = remember(state.mappings) { ChatList.main(state.mappings) }
+    val archive = remember(state.mappings) { ChatList.archive(state.mappings) }
 
     // One menu at a time across both the message list and the drawer: Compose
     // gives sibling nodes no gesture arbitration, so two simultaneous
@@ -150,7 +151,9 @@ fun ChatScreen(
             drawerState = drawerState,
             drawerContent = {
                 DrawerContent(
-                    roots = roots,
+                    chats = chats,
+                    archive = archive,
+                    showArchive = state.showArchive,
                     activeRoot = state.root,
                     busy = state.busy,
                     // The sheet is hit-testable at every drag offset, so treat it as
@@ -167,6 +170,8 @@ fun ChatScreen(
                     onSelect = actions.selectChat,
                     onNewChat = actions.newChat,
                     onPin = actions.setPinned,
+                    onArchive = actions.setArchived,
+                    onShowArchive = actions.showArchive,
                     onRename = { id, title -> dialog = ChatDialog.Rename(id, title) },
                     onDeleteChat = { id -> dialog = ChatDialog.DeleteChat(id) },
                     onExport = { id ->

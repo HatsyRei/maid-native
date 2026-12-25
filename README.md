@@ -43,6 +43,7 @@ Click any screenshot to view it full size.</sub>
 - Reply prefill — start the model's answer and let it continue
 - Optional automatic chat titles
 - Pinned chats, and the rest sorted by most recent message
+- Archive for chats you want to keep but not see
 - Per-reply stats: tokens, speed and time to first token
 
 **Long conversations**

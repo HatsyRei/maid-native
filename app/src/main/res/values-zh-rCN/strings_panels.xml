@@ -9,6 +9,11 @@
     <string name="drawer_pin">置顶</string>
     <string name="drawer_unpin">取消置顶</string>
     <string name="drawer_pinned">已置顶</string>
+    <string name="drawer_archive">归档</string>
+    <string name="drawer_unarchive">取消归档</string>
+    <string name="drawer_show_archive">已归档会话</string>
+    <string name="drawer_archive_title">已归档</string>
+    <string name="drawer_archive_empty">暂无已归档会话</string>
     <string name="drawer_properties">属性</string>
 
     <!-- Chat dialogs -->

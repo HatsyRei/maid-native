@@ -19,7 +19,7 @@ import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
 import com.hatsyrei.maidnative.domain.Attachment
-import com.hatsyrei.maidnative.domain.ChatPins
+import com.hatsyrei.maidnative.domain.ChatList
 import com.hatsyrei.maidnative.domain.ChatThinking
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
@@ -106,6 +106,8 @@ data class ChatUiState(
     val streamingId: String? = null,
     /** Per chat, the context warning level last dismissed; kept for the session only. */
     val dismissedWarnings: Map<String, Int> = emptyMap(),
+    /** The drawer lists the archive; kept for the session only. */
+    val showArchive: Boolean = false,
 ) {
     /**
      * The system prompt in force for the active chat: the root node *is* the
@@ -258,11 +260,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         RunJavaScript.attach(app)
         viewModelScope.launch {
             val loaded = repo.load(legacyFile)
-            val roots = MessageTree.getRootsByRecency(loaded)
             // Reopen whatever chat the last session ended on; fall back to the
             // most recent conversation if it has since been deleted.
             val remembered = settingsRepo.activeChat.first()
-            val root = roots.firstOrNull { it.id == remembered }?.id ?: roots.firstOrNull()?.id
+            val root = remembered?.takeIf { loaded[it]?.root == it } ?: ChatList.mostRecent(loaded)?.id
             _state.update { it.copy(mappings = loaded, root = root) }
             withContext(Dispatchers.IO) {
                 // Pending files are read back from state, not `loaded`: a pick
@@ -404,9 +405,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         // front so the conversation shows in the drawer immediately, then make it
         // the active chat. The first `submit` then attaches to this existing root.
         val rootId = UUID.randomUUID().toString()
-        _state.update { it.copy(mappings = addSystemRoot(it.mappings, rootId), root = rootId) }
+        _state.update { it.copy(mappings = addSystemRoot(it.mappings, rootId), root = rootId, showArchive = false) }
         persist()
     }
+
+    /** Whether the drawer lists the archive instead of the other chats. */
+    fun showArchive(show: Boolean) = _state.update { it.copy(showArchive = show) }
 
     /** Switch the active conversation to an existing root. */
     fun selectChat(rootId: String) {
@@ -439,10 +443,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         mutateTree { MessageTree.updateContent(it, rootId, { c -> c }, { m -> m + ("title" to t) }) }
     }
 
+    fun setPinned(rootId: String, pinned: Boolean) = editList { ChatList.setPinned(it, rootId, pinned) }
+
+    /** An open chat stays open; it only changes lists. */
+    fun setArchived(rootId: String, archived: Boolean) = editList { ChatList.setArchived(it, rootId, archived) }
+
     /** Past the busy guard, like the context size: only the root changes. */
-    fun setPinned(rootId: String, pinned: Boolean) {
+    private inline fun editList(op: (Mappings) -> Mappings) {
         val current = _state.value.mappings
-        val next = ChatPins.set(current, rootId, pinned)
+        val next = op(current)
         if (next === current) return
         _state.update { it.copy(mappings = next) }
         persist()
@@ -880,7 +889,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         pruneOrphans(current, next)
         val active = _state.value.root
         val root = if (active != null && active !in next) {
-            MessageTree.getRootsByRecency(next).firstOrNull()?.id
+            ChatList.mostRecent(next)?.id
         } else {
             active
         }
@@ -918,6 +927,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun startStream(rootId: String, responseId: String) {
         titler.cancel()
         val s = _state.value.settings
+        // A chat in use belongs in the main list, and the drawer has to show it there.
+        if (ChatList.isArchived(_state.value.mappings[rootId])) {
+            _state.update {
+                it.copy(mappings = ChatList.setArchived(it.mappings, rootId, false), showArchive = false)
+            }
+        }
         _state.update { it.copy(busy = true, error = null, streamingId = responseId) }
         _streaming.value = StreamingText(responseId, retries = s.retry.retries)
         persist()

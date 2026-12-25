@@ -9,6 +9,11 @@
     <string name="drawer_pin">Pin</string>
     <string name="drawer_unpin">Unpin</string>
     <string name="drawer_pinned">Pinned</string>
+    <string name="drawer_archive">Archive</string>
+    <string name="drawer_unarchive">Unarchive</string>
+    <string name="drawer_show_archive">Archived chats</string>
+    <string name="drawer_archive_title">Archived</string>
+    <string name="drawer_archive_empty">No archived chats</string>
     <string name="drawer_properties">Properties</string>
 
     <!-- Chat dialogs -->

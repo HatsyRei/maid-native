@@ -54,6 +54,9 @@ class ChatActions(
     val selectChat: (String) -> Unit,
     val renameChat: (String, String) -> Unit,
     val setPinned: (rootId: String, pinned: Boolean) -> Unit,
+    val setArchived: (rootId: String, archived: Boolean) -> Unit,
+    /** Switches the drawer between the archive and the other chats. */
+    val showArchive: (Boolean) -> Unit,
     val deleteChat: (String) -> Unit,
     val setSystemPrompt: (String) -> Unit,
     val savePromptPreset: (id: String?, name: String, text: String) -> Unit,

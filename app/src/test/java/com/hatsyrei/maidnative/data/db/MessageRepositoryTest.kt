@@ -1,6 +1,6 @@
 package com.hatsyrei.maidnative.data.db
 
-import com.hatsyrei.maidnative.domain.ChatPins
+import com.hatsyrei.maidnative.domain.ChatList
 import com.hatsyrei.maidnative.domain.tree.Mappings
 import com.hatsyrei.maidnative.domain.tree.MessageTree
 import kotlinx.coroutines.runBlocking
@@ -43,15 +43,15 @@ class MessageRepositoryTest {
     fun save_keepsTheOrderOfMovedRows() = runBlocking {
         assertStored(chats)
 
-        var m = ChatPins.set(chats, "a", true)
+        var m = ChatList.setPinned(chats, "a", true)
         assertStored(m)
         assertEquals(listOf("a"), dao.written)
         assertFalse(repo.save(m))
 
         // Saves are conflated, so one can hold several changes.
         m = MessageTree.addNode(m, "b++", "assistant", "hi", "b", "b+")
-        m = ChatPins.set(m, "a", false)
-        m = ChatPins.set(m, "c", true)
+        m = ChatList.setPinned(m, "a", false)
+        m = ChatList.setPinned(m, "c", true)
         m = MessageTree.deleteNode(m, "b+")
         m = MessageTree.addNode(m, "d", "system", "sys")
         assertStored(m)
@@ -61,6 +61,6 @@ class MessageRepositoryTest {
     fun save_movesTheLastRowBehindOneAddedMeanwhile() {
         val m = MessageTree.addNode(chats, "d", "system", "sys")
         assertStored(m)
-        assertStored(ChatPins.set(MessageTree.addNode(m, "a++", "assistant", "hi", "a", "a+"), "d", true))
+        assertStored(ChatList.setPinned(MessageTree.addNode(m, "a++", "assistant", "hi", "a", "a+"), "d", true))
     }
 }
