@@ -49,11 +49,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +69,7 @@ import com.hatsyrei.maidnative.ui.icons.FileDownloadIcon
 import com.hatsyrei.maidnative.ui.icons.FolderOpenIcon
 import com.hatsyrei.maidnative.ui.icons.InfoOutlineIcon
 import com.hatsyrei.maidnative.ui.icons.PushPinIcon
+import com.hatsyrei.maidnative.ui.icons.PushPinOutlineIcon
 import com.hatsyrei.maidnative.ui.icons.SaveAltIcon
 import com.hatsyrei.maidnative.ui.icons.UnarchiveIcon
 
@@ -439,25 +442,37 @@ private fun DrawerChatItem(
                 }
             }
         }
+        // The menu centers on the finger. Its first row was added later, so this
+        // leaves the ones below it where users are used to finding them.
+        val lift = with(LocalDensity.current) { (MENU_ROW_HEIGHT / 2).toPx() }
         TapContextMenu(
             expanded = menu.expanded,
-            touchOffset = menu.touchOffset,
+            touchOffset = menu.touchOffset - Offset(0f, lift),
             onDismiss = menu::close,
         ) {
-            if (!archived) {
-                // As it was when the menu opened, so the label does not flip while it fades out.
-                val unpin = remember { pinned }
+            if (archived) {
                 MenuOption(
-                    text = stringResource(if (unpin) R.string.drawer_unpin else R.string.drawer_pin),
-                    trailingIcon = { Icon(PushPinIcon, contentDescription = null) },
-                    onClick = { menu.close(); onPin(!unpin) },
+                    text = stringResource(R.string.drawer_unarchive),
+                    trailingIcon = { Icon(UnarchiveIcon, contentDescription = null) },
+                    onClick = { menu.close(); onArchive() },
                 )
+            } else {
+                Row {
+                    // As it was when the menu opened, so the icon does not flip while it fades out.
+                    val unpin = remember { pinned }
+                    MenuIconOption(
+                        icon = if (unpin) PushPinIcon else PushPinOutlineIcon,
+                        label = stringResource(if (unpin) R.string.drawer_unpin else R.string.drawer_pin),
+                        tint = if (unpin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { menu.close(); onPin(!unpin) },
+                    )
+                    MenuIconOption(
+                        icon = ArchiveIcon,
+                        label = stringResource(R.string.drawer_archive),
+                        onClick = { menu.close(); onArchive() },
+                    )
+                }
             }
-            MenuOption(
-                text = stringResource(if (archived) R.string.drawer_unarchive else R.string.drawer_archive),
-                trailingIcon = { Icon(if (archived) UnarchiveIcon else ArchiveIcon, contentDescription = null) },
-                onClick = { menu.close(); onArchive() },
-            )
             MenuOption(
                 text = stringResource(R.string.action_rename),
                 trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
