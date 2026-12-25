@@ -268,6 +268,12 @@ internal fun DrawerContent(
                                 onDelete = { onDeleteChat(root.id) },
                                 onExport = { onExport(root.id) },
                                 onProperties = { onProperties(root.id, title) },
+                                // A row fades in only once the ones it displaces have begun to
+                                // slide away, and out before others slide in, so names do not overlap.
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(220, delayMillis = 90),
+                                    fadeOutSpec = tween(90),
+                                ),
                             )
                         }
                     }
@@ -391,6 +397,7 @@ private fun DrawerChatItem(
     onDelete: () -> Unit,
     onExport: () -> Unit,
     onProperties: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val menu = rememberTapMenu(remember(id) { "chat:$id" })
     // Fade the pill between focused and unfocused states (RN parity).
@@ -400,7 +407,7 @@ private fun DrawerChatItem(
     val pillTextColor by highlight.animateColor(transitionSpec = { tween(450) }, label = "chatPillText") { active ->
         if (active == id) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     }
-    Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+    Box(modifier = modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = pillColor,
