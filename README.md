@@ -42,6 +42,7 @@ Click any screenshot to view it full size.</sub>
 - Collapsible reasoning, with a Thinking slider: off, auto, or a reasoning effort level (`low` / `medium` / `high` by default, editable under Advanced), overridable per chat from the composer's + menu
 - Reply prefill — start the model's answer and let it continue
 - Optional automatic chat titles
+- Pinned chats, and the rest sorted by most recent message
 - Per-reply stats: tokens, speed and time to first token
 
 **Long conversations**

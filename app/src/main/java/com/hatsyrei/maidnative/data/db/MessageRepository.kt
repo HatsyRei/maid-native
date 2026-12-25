@@ -47,12 +47,13 @@ class MessageRepository(private val dao: MessageDao) {
      * Returns true if the DB was touched, false if it was a no-op.
      */
     suspend fun save(current: Mappings): Boolean = withContext(Dispatchers.IO) {
+        val moved = movedIds(current)
         val upserts = ArrayList<MessageEntity>()
         for ((id, node) in current) {
             val prev = lastPersisted[id]
-            if (prev == null || prev != node) upserts.add(MessageEntity.from(node))
+            if (prev == null || prev != node || id in moved) upserts.add(MessageEntity.from(node))
         }
-        val deletes = ArrayList<String>()
+        val deletes = ArrayList<String>(moved)
         for (id in lastPersisted.keys) if (!current.containsKey(id)) deletes.add(id)
 
         if (upserts.isEmpty() && deletes.isEmpty()) return@withContext false
@@ -61,6 +62,30 @@ class MessageRepository(private val dao: MessageDao) {
         // Mappings are never mutated once published, so holding the reference is safe.
         lastPersisted = current
         true
+    }
+
+    /**
+     * Persisted ids that [current] holds in a later place than the table does,
+     * so their rows have to be inserted again. A map only ever changes order by
+     * a node going to the end, so whatever follows a new or moved node counts too.
+     */
+    private fun movedIds(current: Mappings): Set<String> {
+        val moved = HashSet<String>()
+        val persisted = lastPersisted.keys.iterator()
+        var atEnd = false
+        for (id in current.keys) {
+            if (id !in lastPersisted || id in moved) {
+                atEnd = true
+            } else if (atEnd) {
+                moved += id
+            } else {
+                for (next in persisted) {
+                    if (next == id) break
+                    if (next in current) moved += next
+                }
+            }
+        }
+        return moved
     }
 
     /** Seed Room from the interim JSON snapshot, then retire the file. */

@@ -18,7 +18,8 @@ import org.json.JSONObject
  * this preserves each row's hidden `rowid` across content updates, so a
  * `SELECT ... ORDER BY rowid` reconstructs the original insertion order — which
  * the conversation-tree logic depends on for sibling navigation and root
- * selection (see [com.hatsyrei.maidnative.domain.tree.MessageTree]).
+ * selection (see [com.hatsyrei.maidnative.domain.tree.MessageTree]). A node moved
+ * to the end of the map is deleted and inserted again to get a new `rowid`.
  */
 @Entity(tableName = "messages")
 data class MessageEntity(

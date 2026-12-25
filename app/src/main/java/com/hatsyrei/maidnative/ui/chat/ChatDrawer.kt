@@ -53,12 +53,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
+import com.hatsyrei.maidnative.domain.ChatPins
 import com.hatsyrei.maidnative.domain.ConversationDefaults
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import com.hatsyrei.maidnative.ui.icons.AddIcon
 import com.hatsyrei.maidnative.ui.icons.FileDownloadIcon
 import com.hatsyrei.maidnative.ui.icons.FolderOpenIcon
 import com.hatsyrei.maidnative.ui.icons.InfoOutlineIcon
+import com.hatsyrei.maidnative.ui.icons.PushPinIcon
 import com.hatsyrei.maidnative.ui.icons.SaveAltIcon
 
 // The inset is what makes the fade safe: it guarantees the list can always be
@@ -142,6 +144,7 @@ internal fun DrawerContent(
     settled: () -> Boolean,
     onSelect: (String) -> Unit,
     onNewChat: () -> Unit,
+    onPin: (String, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
     onDeleteChat: (String) -> Unit,
     onExport: (String) -> Unit,
@@ -178,13 +181,18 @@ internal fun DrawerContent(
                 val defaultTitle = stringResource(R.string.drawer_default_chat_title)
                 val listState = rememberLazyListState()
                 // The list holds on to the row it was showing first, which would
-                // leave a chat that just moved to the top out of sight above it.
-                val top = roots.firstOrNull()?.id
-                var shownTop by rememberSaveable { mutableStateOf(top) }
+                // leave a chat that just moved up out of sight above it. That chat
+                // now leads either the pinned ones or the rest.
+                val firstUnpinned = roots.indexOfFirst { !ChatPins.isPinned(it) }
+                val leading = roots.firstOrNull()?.id to roots.getOrNull(firstUnpinned)?.id
+                var shownLeading by rememberSaveable { mutableStateOf(leading) }
                 SideEffect {
-                    if (top != shownTop) {
-                        shownTop = top
-                        listState.requestScrollToItem(0)
+                    if (leading != shownLeading) {
+                        val moved = if (leading.first != shownLeading.first) 0 else firstUnpinned
+                        shownLeading = leading
+                        // The very top, unless so many are pinned that the chat would be below the fold.
+                        val above = listState.layoutInfo.visibleItemsInfo.size / 2
+                        listState.requestScrollToItem((moved - above).coerceAtLeast(0))
                     }
                 }
                 LazyColumn(
@@ -210,8 +218,10 @@ internal fun DrawerContent(
                             id = root.id,
                             title = title,
                             selected = root.id == activeRoot,
+                            pinned = ChatPins.isPinned(root),
                             busy = busy,
                             onClick = { onSelect(root.id) },
+                            onPin = { onPin(root.id, it) },
                             onRename = { onRename(root.id, title) },
                             onDelete = { onDeleteChat(root.id) },
                             onExport = { onExport(root.id) },
@@ -312,8 +322,10 @@ private fun DrawerChatItem(
     id: String,
     title: String,
     selected: Boolean,
+    pinned: Boolean,
     busy: Boolean,
     onClick: () -> Unit,
+    onPin: (Boolean) -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onExport: () -> Unit,
@@ -337,11 +349,12 @@ private fun DrawerChatItem(
             color = pillColor,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .tapMenuGestures(menu, onTap = onClick)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = title,
@@ -349,7 +362,16 @@ private fun DrawerChatItem(
                     style = MaterialTheme.typography.labelLarge,
                     // Dim just the label while pressed as the long-press cue.
                     color = if (menu.pressed) pillTextColor.copy(alpha = 0.5f) else pillTextColor,
+                    modifier = Modifier.weight(1f),
                 )
+                if (pinned) {
+                    Icon(
+                        PushPinIcon,
+                        contentDescription = stringResource(R.string.drawer_pinned),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = MENU_ICON_GAP).size(16.dp),
+                    )
+                }
             }
         }
         TapContextMenu(
@@ -357,6 +379,11 @@ private fun DrawerChatItem(
             touchOffset = menu.touchOffset,
             onDismiss = menu::close,
         ) {
+            MenuOption(
+                text = stringResource(if (pinned) R.string.drawer_unpin else R.string.drawer_pin),
+                trailingIcon = { Icon(PushPinIcon, contentDescription = null) },
+                onClick = { menu.close(); onPin(!pinned) },
+            )
             MenuOption(
                 text = stringResource(R.string.action_rename),
                 trailingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },

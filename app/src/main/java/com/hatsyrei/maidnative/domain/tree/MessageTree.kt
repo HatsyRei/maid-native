@@ -81,6 +81,15 @@ object MessageTree {
             .mapNotNull { mappings[it] }
             .filter { it.root == it.id }
 
+    /** Puts [id] last, as if just added. Only for roots: siblings are shown in this order. */
+    fun moveToEnd(mappings: Mappings, id: String): Mappings {
+        val node = mappings[id] ?: return mappings
+        return updateMap(mappings) { draft ->
+            draft.remove(id)
+            draft[id] = node
+        }
+    }
+
     fun getConversation(mappings: Mappings, root: String): List<MessageNode> {
         val rootNode = getNode(mappings, root) ?: return emptyList()
         val conversation = mutableListOf(rootNode)

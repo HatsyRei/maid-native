@@ -6,6 +6,9 @@
     <string name="drawer_empty">暂无会话</string>
     <string name="drawer_more_actions">更多会话操作</string>
     <string name="drawer_export_all">导出全部</string>
+    <string name="drawer_pin">置顶</string>
+    <string name="drawer_unpin">取消置顶</string>
+    <string name="drawer_pinned">已置顶</string>
     <string name="drawer_properties">属性</string>
 
     <!-- Chat dialogs -->

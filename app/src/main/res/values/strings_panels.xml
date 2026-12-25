@@ -6,6 +6,9 @@
     <string name="drawer_empty">No chats yet</string>
     <string name="drawer_more_actions">More chat actions</string>
     <string name="drawer_export_all">Export all</string>
+    <string name="drawer_pin">Pin</string>
+    <string name="drawer_unpin">Unpin</string>
+    <string name="drawer_pinned">Pinned</string>
     <string name="drawer_properties">Properties</string>
 
     <!-- Chat dialogs -->

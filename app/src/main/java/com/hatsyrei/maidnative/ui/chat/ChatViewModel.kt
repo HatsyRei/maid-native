@@ -19,6 +19,7 @@ import com.hatsyrei.maidnative.data.store.ChatTransfer
 import com.hatsyrei.maidnative.data.store.ConversationFileStore
 import com.hatsyrei.maidnative.data.store.LinkedDocuments
 import com.hatsyrei.maidnative.domain.Attachment
+import com.hatsyrei.maidnative.domain.ChatPins
 import com.hatsyrei.maidnative.domain.ChatThinking
 import com.hatsyrei.maidnative.domain.ChatTitles
 import com.hatsyrei.maidnative.domain.Compaction
@@ -436,6 +437,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun renameChat(rootId: String, title: String) {
         val t = title.trim().ifEmpty { ConversationDefaults.CHAT_TITLE }
         mutateTree { MessageTree.updateContent(it, rootId, { c -> c }, { m -> m + ("title" to t) }) }
+    }
+
+    /** Past the busy guard, like the context size: only the root changes. */
+    fun setPinned(rootId: String, pinned: Boolean) {
+        val current = _state.value.mappings
+        val next = ChatPins.set(current, rootId, pinned)
+        if (next === current) return
+        _state.update { it.copy(mappings = next) }
+        persist()
     }
 
     /**

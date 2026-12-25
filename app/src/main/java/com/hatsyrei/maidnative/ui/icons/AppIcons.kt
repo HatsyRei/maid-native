@@ -79,6 +79,15 @@ val FileDownloadIcon: ImageVector by lazy {
     materialIcon("FileDownload", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z")
 }
 
+/** Material `push_pin` (pinned chats in the drawer). */
+val PushPinIcon: ImageVector by lazy {
+    materialIcon(
+        "PushPin",
+        "M16,9V4h1c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3s0.45,1 1,1h1v5" +
+            "c0,1.66 -1.34,3 -3,3v2h5.97v7l1,1l1,-1v-7H19v-2C17.34,12 16,10.66 16,9z",
+    )
+}
+
 /** Material `folder_open` (drawer Import button, mirrors the RN load-mappings icon). */
 val FolderOpenIcon: ImageVector by lazy {
     materialIcon(

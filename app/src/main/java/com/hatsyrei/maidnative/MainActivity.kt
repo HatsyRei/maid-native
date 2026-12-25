@@ -156,6 +156,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             nextBranch = viewModel::nextBranch,
             selectChat = viewModel::selectChat,
             renameChat = viewModel::renameChat,
+            setPinned = viewModel::setPinned,
             deleteChat = viewModel::deleteChat,
             setSystemPrompt = viewModel::setSystemPrompt,
             savePromptPreset = settings::savePromptPreset,

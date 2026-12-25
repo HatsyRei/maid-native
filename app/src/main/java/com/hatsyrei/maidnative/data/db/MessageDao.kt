@@ -19,15 +19,15 @@ interface MessageDao {
     suspend fun deleteByIds(ids: List<String>)
 
     /**
-     * Apply an incremental diff in a single transaction: upsert only the
-     * changed/new rows and delete only the vanished ids. Unchanged rows are
-     * never touched.
+     * Apply an incremental diff in a single transaction: delete only the
+     * vanished ids and upsert only the changed/new rows. Unchanged rows are
+     * never touched. Deletes come first, so an id in both is put back last.
      */
     @Transaction
     suspend fun applyDiff(upserts: List<MessageEntity>, deletes: List<String>) {
-        if (upserts.isNotEmpty()) upsert(upserts)
         // SQLite before API 30 binds at most 999 variables per statement.
         for (chunk in deletes.chunked(MAX_BIND_ARGS)) deleteByIds(chunk)
+        if (upserts.isNotEmpty()) upsert(upserts)
     }
 }
 
