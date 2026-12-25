@@ -50,6 +50,7 @@ internal class StreamUpdate(
 internal class StreamController(
     private val scope: CoroutineScope,
     private val client: OpenAiClient,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
     // Appending to a StringBuilder is amortised O(1); accumulating with
     // `text + chunk` reallocated and copied the whole reply per token, which is
@@ -171,16 +172,17 @@ internal class StreamController(
             if (after != null) withTimeoutOrNull(HEAD_START_MS) { after.await() }
 
             var failure: Throwable? = null
+            var refusals = 0
             while (true) {
                 val (offered, pendingText, pendingCalls) = synchronized(lock) {
                     // The stats describe the request that produced the answer.
-                    startedAt = SystemClock.elapsedRealtime()
+                    startedAt = clock()
                     firstTokenAt = 0L
                     lastTokenAt = 0L
                     roundStart = content.length
-                    // Past the cap the model is offered no tools, which leaves it
-                    // nothing to do but answer.
-                    Triple(if (rounds < MAX_TOOL_ROUNDS) tools else emptyList(), content.toString(), calls.toMap())
+                    // Past the call limit the model is told so and gets another turn to
+                    // answer in. One that keeps calling is offered no tools, and then cut off.
+                    Triple(if (refusals < MAX_REFUSALS) tools else emptyList(), content.toString(), calls.toMap())
                 }
 
                 // Collected off the main thread, so a token wakes it only through
@@ -214,20 +216,19 @@ internal class StreamController(
                     if (setRetry(attempt, failed, gen)) pending.trySend(Unit)
                     delay(Retry.delayMs(attempt, failed, retry))
                     // The time to the first token is the accepted request's, not the wait's.
-                    synchronized(lock) { startedAt = SystemClock.elapsedRealtime() }
+                    synchronized(lock) { startedAt = clock() }
                 }
                 if (failure != null) break
 
-                val requested = beginRound(gen)
+                val requested = beginRound(gen, config.toolCallLimit)
                 if (requested.isEmpty() || offered.isEmpty()) break
                 pending.trySend(Unit)
                 // One at a time, in order; the cards wait together, so they can be decided in any order.
                 for ((key, call) in requested) {
-                    val allowed = synchronized(lock) { gates[call.id] }?.await() ?: true
-                    val result = if (allowed) {
-                        withContext(Dispatchers.IO) { Tools.run(call, offered) }
-                    } else {
-                        Tools.DECLINED
+                    val result = when {
+                        overLimit(key, config.toolCallLimit) -> Tools.overLimit(config.toolCallLimit)
+                        synchronized(lock) { gates[call.id] }?.await() == false -> Tools.DECLINED
+                        else -> withContext(Dispatchers.IO) { Tools.run(call, offered) }
                     }
                     synchronized(lock) {
                         if (gen == generation) {
@@ -237,6 +238,7 @@ internal class StreamController(
                     }
                     pending.trySend(Unit)
                 }
+                if (overLimit(requested.last().first, config.toolCallLimit)) refusals++
             }
 
             pump.cancel()
@@ -250,7 +252,7 @@ internal class StreamController(
      * their markers appended to the reply, which the next request then
      * continues after. Empty means the model answered.
      */
-    private fun beginRound(gen: Int): List<Pair<String, ToolCall>> = synchronized(lock) {
+    private fun beginRound(gen: Int, callLimit: Int): List<Pair<String, ToolCall>> = synchronized(lock) {
         if (gen != generation) return emptyList()
         val requested = deltas.entries.mapNotNull { (index, call) ->
             if (call.name.isEmpty()) return@mapNotNull null
@@ -271,7 +273,9 @@ internal class StreamController(
         rounds++
         callsVersion++
         gates.clear()
-        for ((_, call) in requested) if (call.name in ask) gates[call.id] = CompletableDeferred()
+        for ((key, call) in requested) {
+            if (call.name in ask && !overLimit(key, callLimit)) gates[call.id] = CompletableDeferred()
+        }
         gatesVersion++
         while (content.isNotEmpty() && content.last().isWhitespace()) content.setLength(content.length - 1)
         if (content.isNotEmpty()) content.append("\n\n")
@@ -279,6 +283,9 @@ internal class StreamController(
         content.append("\n\n")
         requested
     }
+
+    /** Calls are keyed by their place in the reply, from 1. */
+    private fun overLimit(key: String, limit: Int): Boolean = limit > 0 && key.toInt() > limit
 
     /**
      * This request's trace as a stored block, or null when it thought nothing.
@@ -370,13 +377,13 @@ internal class StreamController(
         when (event) {
             is OpenAiClient.StreamEvent.Usage -> usage = event.stats
             is OpenAiClient.StreamEvent.Text -> {
-                val now = SystemClock.elapsedRealtime()
+                val now = clock()
                 if (firstTokenAt == 0L) firstTokenAt = now
                 lastTokenAt = now
                 accept(event.chunk)
             }
             is OpenAiClient.StreamEvent.ToolCallDelta -> {
-                val now = SystemClock.elapsedRealtime()
+                val now = clock()
                 if (firstTokenAt == 0L) firstTokenAt = now
                 lastTokenAt = now
                 val call = deltas.getOrPut(event.index) { PendingCall() }
@@ -488,8 +495,8 @@ internal class StreamController(
     }
 
     private companion object {
-        /** Requests per reply that may still call tools, so a looping model cannot run forever. */
-        const val MAX_TOOL_ROUNDS = 8
+        /** Requests answered with a refusal for going over the call limit before tools are withdrawn. */
+        const val MAX_REFUSALS = 2
 
         /** Longest a reply waits on [start]'s `after`. */
         const val HEAD_START_MS = 2_000L

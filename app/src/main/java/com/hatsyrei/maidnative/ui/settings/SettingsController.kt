@@ -119,6 +119,8 @@ internal class SettingsController(
     fun setToolPolicies(policies: Map<String, ToolPolicy>) =
         scope.launch { repo.setToolPolicies(policies) }
 
+    fun setToolCallLimit(limit: Int) = scope.launch { repo.setToolCallLimit(limit) }
+
     fun setSearchEngines(engines: List<SearchEngine>, active: String) =
         scope.launch { repo.setSearchEngines(engines, active) }
 

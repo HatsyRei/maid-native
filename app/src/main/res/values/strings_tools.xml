@@ -21,6 +21,9 @@
     <!-- Tools -->
     <string name="tool_tools">Tools</string>
     <string name="tool_chip_count">Tools · %1$d</string>
+    <string name="tool_call_limit">Limit tool calls</string>
+    <string name="tool_call_limit_summary">The model is limited to the specified number of tool calls</string>
+    <string name="tool_call_limit_off">None</string>
     <string name="tool_get_datetime">Date &amp; time</string>
     <string name="tool_get_datetime_summary">Current date and time.</string>
     <string name="tool_roll_dice">Dice roller</string>

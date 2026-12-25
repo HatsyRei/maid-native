@@ -247,6 +247,19 @@ object Tools {
 
     /** What the model reads for a call the user turned down. */
     val DECLINED: String = error("The user declined this call")
+
+    /** What the model reads for a call past [limit]: a result, so it gets a turn to wrap up in. */
+    fun overLimit(limit: Int): String = error(
+        "Not run: this reply has reached its limit of ${calls(limit)}. " +
+            "Make no more calls. Answer now with what you have, and say what is left undone.",
+    )
+
+    /** Tells the model about [limit] ahead of time, so it can plan its calls. */
+    fun limitNotice(limit: Int): String =
+        "You can make at most ${calls(limit)} in each reply, counting every call. Plan within that limit. " +
+            "If the task needs more, do what you can, then answer and say what is left undone."
+
+    private fun calls(count: Int): String = if (count == 1) "1 tool call" else "$count tool calls"
 }
 
 /** Models send numbers as `20`, `20.0` or `"20"`; all mean the same. */

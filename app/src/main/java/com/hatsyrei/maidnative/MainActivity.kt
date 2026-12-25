@@ -148,6 +148,7 @@ private fun MaidNativeApp(viewModel: ChatViewModel) {
             setReplayReasoning = settings::setReplayReasoning,
             setSampling = settings::setSampling,
             setToolPolicies = settings::setToolPolicies,
+            setToolCallLimit = settings::setToolCallLimit,
             setMcpServers = settings::setMcpServers,
             setSearchEngines = settings::setSearchEngines,
             listMcpTools = settings::listMcpTools,

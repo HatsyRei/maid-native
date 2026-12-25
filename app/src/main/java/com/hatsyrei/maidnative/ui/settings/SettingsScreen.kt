@@ -318,6 +318,14 @@ fun SettingsScreen(
                 },
             )
 
+            ToolCallLimitRow(
+                limit = state.settings.toolCallLimit,
+                onChange = {
+                    focusManager.clearFocus()
+                    actions.setToolCallLimit(it)
+                },
+            )
+
             Spacer(Modifier.height(8.dp))
 
             AppSection(

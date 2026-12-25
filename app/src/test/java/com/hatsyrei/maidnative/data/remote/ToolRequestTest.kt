@@ -6,6 +6,7 @@ import com.hatsyrei.maidnative.domain.tools.LinkedFileStore
 import com.hatsyrei.maidnative.domain.tools.ToolCall
 import com.hatsyrei.maidnative.domain.tools.ToolCallStore
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
+import com.hatsyrei.maidnative.domain.tools.Tools
 import com.hatsyrei.maidnative.domain.tree.MessageNode
 import okio.Buffer
 import org.json.JSONObject
@@ -58,6 +59,21 @@ class ToolRequestTest {
     fun `no tools means no tools field`() {
         val json = request(listOf(MessageNode("u", "user", "hi", "r")), tools = false)
         assertFalse(json.has("tools"))
+    }
+
+    @Test
+    fun `a call limit joins the system prompt, only when tools are offered`() {
+        val limited = config.copy(toolCallLimit = 5)
+        val user = MessageNode("u", "user", "hi", "r")
+        val thread = listOf(MessageNode("r", "system", "Be brief.", "r"), user)
+        fun first(json: JSONObject) = json.getJSONArray("messages").getJSONObject(0).getString("content")
+
+        val json = request(thread, config = limited)
+        assertEquals(listOf("system", "user"), roles(json))
+        assertEquals("Be brief.\n\n" + Tools.limitNotice(5), first(json))
+        assertEquals(Tools.limitNotice(5), first(request(listOf(user), config = limited)))
+        assertEquals("Be brief.", first(request(thread, tools = false, config = limited)))
+        assertEquals("Be brief.", first(request(thread)))
     }
 
     @Test

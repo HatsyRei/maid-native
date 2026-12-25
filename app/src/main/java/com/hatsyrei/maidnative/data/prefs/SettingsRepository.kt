@@ -96,6 +96,11 @@ class SettingsRepository(private val context: Context) {
         val enabledTools: Set<String> = emptySet(),
         /** Of [enabledTools], those whose calls wait for the user's approval. */
         val askTools: Set<String> = emptySet(),
+        /**
+         * How many tool calls one reply may make, or 0 for no limit (the
+         * default). The model is told; calls past it are refused, not run.
+         */
+        val toolCallLimit: Int = 0,
         /** Id of the search engine `web_search` uses; see [WebSearch.active] for when it names none. */
         val searchEngine: String = "",
         /**
@@ -182,6 +187,7 @@ class SettingsRepository(private val context: Context) {
             sampling = Sampling.decode(prefs[KEY_SAMPLING]),
             enabledTools = prefs[KEY_ENABLED_TOOLS] ?: emptySet(),
             askTools = prefs[KEY_ASK_TOOLS] ?: emptySet(),
+            toolCallLimit = (prefs[KEY_TOOL_CALL_LIMIT] ?: 0).coerceAtLeast(0),
             searchEngine = prefs[KEY_SEARCH_ENGINE] ?: "",
             exportMedia = prefs[KEY_EXPORT_MEDIA] ?: true,
             autoTitle = prefs[KEY_AUTO_TITLE] ?: false,
@@ -360,6 +366,13 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit {
             if (enabled.isEmpty()) it.remove(KEY_ENABLED_TOOLS) else it[KEY_ENABLED_TOOLS] = enabled
             if (ask.isEmpty()) it.remove(KEY_ASK_TOOLS) else it[KEY_ASK_TOOLS] = ask
+        }
+    }
+
+    /** 0 (no limit) is removed rather than stored. */
+    suspend fun setToolCallLimit(limit: Int) {
+        context.dataStore.edit {
+            if (limit <= 0) it.remove(KEY_TOOL_CALL_LIMIT) else it[KEY_TOOL_CALL_LIMIT] = limit
         }
     }
 
@@ -704,6 +717,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SAMPLING = stringPreferencesKey("sampling")
         private val KEY_ENABLED_TOOLS = stringSetPreferencesKey("enabled-tools")
         private val KEY_ASK_TOOLS = stringSetPreferencesKey("ask-tools")
+        private val KEY_TOOL_CALL_LIMIT = intPreferencesKey("tool-call-limit")
         private val KEY_EXPORT_MEDIA = booleanPreferencesKey("export-media")
         private val KEY_AUTO_TITLE = booleanPreferencesKey("auto-title")
         private val KEY_REPLAY_REASONING = booleanPreferencesKey("replay-reasoning")

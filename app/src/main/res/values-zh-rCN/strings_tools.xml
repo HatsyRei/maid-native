@@ -17,6 +17,9 @@
     <!-- Tools -->
     <string name="tool_tools">工具</string>
     <string name="tool_chip_count">工具 · %1$d</string>
+    <string name="tool_call_limit">限制工具调用次数</string>
+    <string name="tool_call_limit_summary">模型每次回复的工具调用不超过指定次数</string>
+    <string name="tool_call_limit_off">不限</string>
     <string name="tool_get_datetime">日期和时间</string>
     <string name="tool_get_datetime_summary">当前日期和时间。</string>
     <string name="tool_roll_dice">掷骰子</string>

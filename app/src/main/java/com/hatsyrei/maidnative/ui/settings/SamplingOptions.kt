@@ -173,6 +173,7 @@ internal fun OverrideRow(
     enabled: Boolean,
     pill: String,
     onToggle: (Boolean) -> Unit,
+    summaryLines: Int = 1,
     content: (@Composable () -> Unit)? = null,
 ) {
     Column {
@@ -190,7 +191,7 @@ internal fun OverrideRow(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = summaryLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

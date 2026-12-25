@@ -11,6 +11,7 @@ import com.hatsyrei.maidnative.domain.tools.Tool
 import com.hatsyrei.maidnative.domain.tools.ToolCall
 import com.hatsyrei.maidnative.domain.tools.ToolCalls
 import com.hatsyrei.maidnative.domain.tools.ToolText
+import com.hatsyrei.maidnative.domain.tools.Tools
 import com.hatsyrei.maidnative.domain.tools.linkedFiles
 import com.hatsyrei.maidnative.domain.tools.toolCalls
 import com.hatsyrei.maidnative.domain.tree.MessageNode
@@ -88,7 +89,7 @@ class HttpStatusException(
  * OpenAI-compatible client (models + streaming chat completions). Replaces the
  * `openai` npm SDK over `expo/fetch`.
  */
-class OpenAiClient {
+open class OpenAiClient {
 
     // Streaming completions: the server pushes tokens over a long-lived socket,
     // so there is deliberately NO read timeout (a slow / "thinking" model must
@@ -130,6 +131,8 @@ class OpenAiClient {
         val sampling: Sampling = Sampling(),
         /** Whether assistant turns carry their stored traces back as `reasoning_content`. */
         val replayReasoning: Boolean = false,
+        /** Tool calls one reply may make, or 0 for no limit; stated in the system prompt when tools are offered. */
+        val toolCallLimit: Int = 0,
     )
 
     data class ModelInfo(val id: String, val modalities: Modalities)
@@ -253,7 +256,7 @@ class OpenAiClient {
      * difference. The flow completes on `[DONE]` and cancels the underlying
      * request when the collector is cancelled (mirrors AbortController).
      */
-    fun streamChat(
+    open fun streamChat(
         config: Config,
         messages: List<MessageNode>,
         tools: List<Tool> = emptyList(),
@@ -464,6 +467,13 @@ class OpenAiClient {
         // carry only the continuation.
         val prefix = history.addCalls(pendingText, pendingCalls, config.replayReasoning).first
         if (prefix.isNotBlank()) history += Turn("assistant", prefix)
+        if (tools.isNotEmpty() && config.toolCallLimit > 0) {
+            // Joined to the chat's own system prompt: many chat templates allow only one, and only first.
+            val system = history.firstOrNull()?.takeIf { it.role == "system" }
+            if (system != null) history.removeAt(0)
+            val text = listOf(system?.text.orEmpty(), Tools.limitNotice(config.toolCallLimit))
+            history.add(0, Turn("system", text.filter { it.isNotBlank() }.joinToString("\n\n")))
+        }
 
         val payload = JSONObject()
             .put("model", config.model)

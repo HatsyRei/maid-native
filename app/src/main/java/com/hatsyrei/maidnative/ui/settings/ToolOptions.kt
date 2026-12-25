@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import com.hatsyrei.maidnative.ui.icons.CodeIcon
 import com.hatsyrei.maidnative.ui.icons.DescriptionIcon
 import com.hatsyrei.maidnative.ui.icons.LinkIcon
 import com.hatsyrei.maidnative.ui.icons.ScheduleIcon
+import kotlin.math.roundToInt
 
 /** Opens the tools dialog, and carries how many tools are currently enabled. */
 @Composable
@@ -311,3 +313,42 @@ private fun policyLabel(policy: ToolPolicy): Int = when (policy) {
     ToolPolicy.ASK -> R.string.tool_policy_ask
     ToolPolicy.ALLOW -> R.string.tool_policy_allow
 }
+
+/**
+ * How many tool calls (built-in and MCP alike) a reply may make. Off means no limit.
+ */
+@Composable
+internal fun ToolCallLimitRow(limit: Int, onChange: (Int) -> Unit) {
+    // Held locally so the thumb doesn't wait on the DataStore round trip while it is dragged.
+    var value by remember(limit) { mutableIntStateOf(limit) }
+    // Where turning the limit back on resumes, as the sampling rows do.
+    var parked by remember { mutableIntStateOf(limit.takeIf { it > 0 } ?: DEFAULT_TOOL_CALL_LIMIT) }
+    val limited = value > 0
+
+    OverrideRow(
+        title = stringResource(R.string.tool_call_limit),
+        summary = stringResource(R.string.tool_call_limit_summary),
+        summaryLines = 2,
+        enabled = limited,
+        pill = if (limited) value.toString() else stringResource(R.string.tool_call_limit_off),
+        onToggle = { onChange(if (it) parked else 0) },
+    ) {
+        SlimSlider(
+            value = value.coerceAtLeast(1).toFloat(),
+            onValueChange = {
+                val next = it.roundToInt()
+                if (next != value) {
+                    value = next
+                    parked = next
+                    onChange(next)
+                }
+            },
+            valueRange = 1f..MAX_TOOL_CALL_LIMIT.toFloat(),
+            steps = MAX_TOOL_CALL_LIMIT - 2,
+        )
+    }
+}
+
+/** What turning the call limit on starts from. */
+private const val DEFAULT_TOOL_CALL_LIMIT = 10
+private const val MAX_TOOL_CALL_LIMIT = 50

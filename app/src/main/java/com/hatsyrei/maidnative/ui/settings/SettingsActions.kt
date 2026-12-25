@@ -31,6 +31,7 @@ class SettingsActions(
     val setReplayReasoning: (Boolean) -> Unit,
     val setSampling: (Sampling) -> Unit,
     val setToolPolicies: (Map<String, ToolPolicy>) -> Unit,
+    val setToolCallLimit: (Int) -> Unit,
     val setMcpServers: (List<McpServer>) -> Unit,
     val setSearchEngines: (engines: List<SearchEngine>, active: String) -> Unit,
     val listMcpTools: suspend (url: String, token: String) -> List<McpToolInfo>,
