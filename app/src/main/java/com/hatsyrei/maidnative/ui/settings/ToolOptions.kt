@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,7 +59,6 @@ import com.hatsyrei.maidnative.ui.icons.CodeIcon
 import com.hatsyrei.maidnative.ui.icons.DescriptionIcon
 import com.hatsyrei.maidnative.ui.icons.LinkIcon
 import com.hatsyrei.maidnative.ui.icons.ScheduleIcon
-import kotlin.math.roundToInt
 
 /** Opens the tools dialog, and carries how many tools are currently enabled. */
 @Composable
@@ -315,40 +315,53 @@ private fun policyLabel(policy: ToolPolicy): Int = when (policy) {
 }
 
 /**
- * How many tool calls (built-in and MCP alike) a reply may make. Off means no limit.
+ * How many tool calls (built-in and MCP alike) a reply may make. Off means no
+ * limit; turning it on makes the pill a field, ready to be typed in.
  */
 @Composable
 internal fun ToolCallLimitRow(limit: Int, onChange: (Int) -> Unit) {
-    // Held locally so the thumb doesn't wait on the DataStore round trip while it is dragged.
-    var value by remember(limit) { mutableIntStateOf(limit) }
+    val focusManager = LocalFocusManager.current
     // Where turning the limit back on resumes, as the sampling rows do.
     var parked by remember { mutableIntStateOf(limit.takeIf { it > 0 } ?: DEFAULT_TOOL_CALL_LIMIT) }
-    val limited = value > 0
+    var turnedOn by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.tool_call_limit)
 
     OverrideRow(
-        title = stringResource(R.string.tool_call_limit),
+        title = title,
         summary = stringResource(R.string.tool_call_limit_summary),
         summaryLines = 2,
-        enabled = limited,
-        pill = if (limited) value.toString() else stringResource(R.string.tool_call_limit_off),
-        onToggle = { onChange(if (it) parked else 0) },
-    ) {
-        SlimSlider(
-            value = value.coerceAtLeast(1).toFloat(),
-            onValueChange = {
-                val next = it.roundToInt()
-                if (next != value) {
-                    value = next
-                    parked = next
-                    onChange(next)
+        enabled = limit > 0,
+        pill = stringResource(R.string.tool_call_limit_off),
+        onToggle = { on ->
+            when {
+                on -> {
+                    turnedOn = true
+                    onChange(parked)
                 }
-            },
-            valueRange = 1f..MAX_TOOL_CALL_LIMIT.toFloat(),
-            steps = MAX_TOOL_CALL_LIMIT - 2,
-        )
-    }
+                // A tap beside the field while typing only means to finish.
+                editing -> focusManager.clearFocus()
+                else -> {
+                    focusManager.clearFocus()
+                    onChange(0)
+                }
+            }
+        },
+        editor = {
+            NumberPill(
+                initial = limit,
+                label = title,
+                autoFocus = turnedOn,
+                onChange = {
+                    parked = it
+                    onChange(it)
+                },
+                onClear = { onChange(0) },
+                onFocus = { editing = it },
+            )
+        },
+    )
 }
 
 /** What turning the call limit on starts from. */
 private const val DEFAULT_TOOL_CALL_LIMIT = 10
-private const val MAX_TOOL_CALL_LIMIT = 50

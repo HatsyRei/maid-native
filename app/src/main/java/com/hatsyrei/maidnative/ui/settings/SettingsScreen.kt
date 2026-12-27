@@ -320,10 +320,7 @@ fun SettingsScreen(
 
             ToolCallLimitRow(
                 limit = state.settings.toolCallLimit,
-                onChange = {
-                    focusManager.clearFocus()
-                    actions.setToolCallLimit(it)
-                },
+                onChange = actions.setToolCallLimit,
             )
 
             Spacer(Modifier.height(8.dp))
@@ -515,6 +512,29 @@ internal fun TextFieldState.replaceText(value: String, caretAtStart: Boolean = f
     }
 }
 
+/** Keeps the whole of a [focused] field in view while the keyboard opens. */
+@Composable
+internal fun Modifier.keepAboveKeyboard(focused: Boolean): Modifier {
+    // The field asks the scroller for its caret line only, and it asks before the
+    // keyboard has taken its space, so a field near the bottom ends up half under
+    // it. Re-ask for the whole box for as long as the inset is moving. Each ask
+    // waits a frame: the inset changes before the layout that shrinks the page,
+    // and against the old viewport the box still looks visible, so the request
+    // would be dropped and the page would fall back to tracking the caret alone
+    // (the scroller's focus rect for a text field).
+    val requester = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        snapshotFlow { ime.getBottom(density) }.collectLatest {
+            withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
+    return bringIntoViewRequester(requester)
+}
+
 /**
  * An [OutlinedTextField] that commits its value on IME "Done" and when it loses
  * focus (only when the text actually differs from the last [committed] value).
@@ -550,24 +570,6 @@ internal fun AutoSaveTextField(
     }
 
     var focused by remember { mutableStateOf(false) }
-    // The field asks the scroller for its caret line only, and it asks before the
-    // keyboard has taken its space, so a field near the bottom ends up half under
-    // it. Re-ask for the whole box for as long as the inset is moving. Each ask
-    // waits a frame: the inset changes before the layout that shrinks the page,
-    // and against the old viewport the box still looks visible, so the request
-    // would be dropped and the page would fall back to tracking the caret alone
-    // (the scroller's focus rect for a text field).
-    val requester = remember { BringIntoViewRequester() }
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime
-    LaunchedEffect(focused) {
-        if (!focused) return@LaunchedEffect
-        snapshotFlow { ime.getBottom(density) }.collectLatest {
-            withFrameNanos { }
-            requester.bringIntoView()
-        }
-    }
-
     val focusManager = LocalFocusManager.current
     val commit = { value: String ->
         if (value != committed && value != sent) {
@@ -576,7 +578,7 @@ internal fun AutoSaveTextField(
         }
     }
     val fieldModifier = modifier
-        .bringIntoViewRequester(requester)
+        .keepAboveKeyboard(focused)
         .onFocusChanged { focus ->
             if (focused && !focus.isFocused) commit(state.text.toString())
             focused = focus.isFocused
