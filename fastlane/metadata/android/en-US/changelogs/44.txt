@@ -1,0 +1,5 @@
+- Set whether a model accepts images and audio: open Settings > Endpoint > Advanced and tap the model. Useful when an endpoint doesn't report it.
+- The columns in that table are now separated, so it's clear each one can be tapped.
+- Limit tool calls is now a number you type, so it can go above 50.
+- Three new composer backgrounds: Moonflower, Neon clouds and Sunflower.
+- Updated dependencies: markdown-renderer 0.47.0, Coil 3.7.0, core-ktx 1.20.0, activity-compose 1.13.1 and KSP 2.3.16.
