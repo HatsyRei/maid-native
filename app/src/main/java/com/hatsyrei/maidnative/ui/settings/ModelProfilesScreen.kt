@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -519,6 +521,9 @@ private val CONTEXT_WIDTH = 56.dp
 private val EFFORT_WIDTH = 44.dp
 private val VISIBLE_WIDTH = 40.dp
 private val ROW_MIN_HEIGHT = 32.dp
+
+/** Between rows and between the cells of a row alike, so each cell reads as its own button. */
+private val CELL_GAP = 2.dp
 private val MENU_MIN_WIDTH = 200.dp
 private val MENU_MARGIN = 16.dp
 private const val BAR_FADE_MS = 150
@@ -528,8 +533,8 @@ private const val FILTER_THRESHOLD = 8
 
 /**
  * The rows under a fixed header, scrolling within whatever height the page
- * leaves them. The header and the rows share one layout (a 4dp lead, the
- * model column's own 4dp padding, then the fixed columns) so they line up.
+ * leaves them. The header and the rows share one layout (the model column's
+ * own 8dp padding, then the fixed columns, a gap apart) so they line up.
  */
 @Composable
 private fun ProfileTable(
@@ -558,10 +563,11 @@ private fun ProfileTable(
         }
         Column(Modifier.padding(4.dp)) {
             Row(
+                horizontalArrangement = Arrangement.spacedBy(CELL_GAP),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp),
             ) {
-                HeaderCell(stringResource(R.string.models_col_model), TextAlign.Start, Modifier.weight(1f).padding(horizontal = 4.dp))
+                HeaderCell(stringResource(R.string.models_col_model), TextAlign.Start, Modifier.weight(1f).padding(horizontal = 8.dp))
                 HeaderCell(stringResource(R.string.models_col_context), TextAlign.Center, Modifier.width(CONTEXT_WIDTH))
                 HeaderCell(stringResource(R.string.models_col_effort), TextAlign.Center, Modifier.width(EFFORT_WIDTH))
                 Box(Modifier.width(VISIBLE_WIDTH))
@@ -569,7 +575,7 @@ private fun ProfileTable(
             val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(CELL_GAP),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -618,7 +624,8 @@ private fun HeaderCell(text: String, align: TextAlign, modifier: Modifier) {
  * Name over id on the left, which edits the name; then the context cell, the
  * effort cell (an icon, lit while the model has its own levels) and the
  * visibility toggle. In the app's smallest text, with cells as tall as the row
- * rather than full touch targets, so many rows fit. A long press on the name
+ * rather than full touch targets, so many rows fit. Each cell has its own fill,
+ * the table showing through between them. A long press on the name
  * starts a selection; while one is open, a tap anywhere on a row picks or
  * drops it, the highlight showing which, and the cells stay put.
  */
@@ -640,101 +647,101 @@ private fun ProfileRow(
         if (selected) colors.secondaryContainer else colors.surfaceContainerHighest,
         label = "rowColor",
     )
-    Surface(shape = RoundedCornerShape(6.dp), color = rowColor) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(CELL_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .height(IntrinsicSize.Min)
+            .heightIn(min = ROW_MIN_HEIGHT)
+            .then(
+                if (selecting) {
+                    Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onPick() })
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier
-                .height(IntrinsicSize.Min)
-                .heightIn(min = ROW_MIN_HEIGHT)
+                .weight(1f)
+                .fillMaxHeight()
+                .background(rowColor)
                 .then(
+                    // Left off while selecting: even disabled, a clickable takes the tap from the row.
                     if (selecting) {
-                        Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onPick() })
-                    } else {
                         Modifier
+                    } else {
+                        Modifier.combinedClickable(
+                            onClick = { onEdit(Editing.Name(id)) },
+                            onLongClick = onPick,
+                            onLongClickLabel = stringResource(R.string.models_select),
+                        )
                     },
                 )
-                .padding(start = 4.dp),
+                .alpha(if (profile.hidden) 0.5f else 1f)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            Column(
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .then(
-                        // Left off while selecting: even disabled, a clickable takes the tap from the row.
-                        if (selecting) {
-                            Modifier
-                        } else {
-                            Modifier.combinedClickable(
-                                onClick = { onEdit(Editing.Name(id)) },
-                                onLongClick = onPick,
-                                onLongClickLabel = stringResource(R.string.models_select),
-                            )
-                        },
-                    )
-                    .alpha(if (profile.hidden) 0.5f else 1f)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-            ) {
+            Text(
+                profile.displayName ?: id,
+                style = text,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = if (profile.displayName == null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+            )
+            val detail = listOfNotNull(
+                id.takeIf { profile.displayName != null },
+                stringResource(R.string.models_not_listed).takeIf { unlisted },
+            ).joinToString(" · ")
+            if (detail.isNotEmpty()) {
                 Text(
-                    profile.displayName ?: id,
-                    style = text,
-                    color = colors.onSurface,
+                    detail,
+                    style = text.copy(fontFamily = FontFamily.Monospace),
+                    color = if (unlisted) colors.error else colors.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = if (profile.displayName == null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                )
-                val detail = listOfNotNull(
-                    id.takeIf { profile.displayName != null },
-                    stringResource(R.string.models_not_listed).takeIf { unlisted },
-                ).joinToString(" · ")
-                if (detail.isNotEmpty()) {
-                    Text(
-                        detail,
-                        style = text.copy(fontFamily = FontFamily.Monospace),
-                        color = if (unlisted) colors.error else colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                    )
-                }
-            }
-            CellBox(width = CONTEXT_WIDTH, enabled = !selecting, onClick = { onEdit(Editing.Context(id)) }) {
-                Text(
-                    profile.contextSize?.let(::compactTokens) ?: unset,
-                    style = text,
-                    color = if (profile.contextSize != null) colors.onSurface else colors.onSurfaceVariant,
-                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
                 )
             }
-            val levels = profile.levels
-            val effort = when {
-                levels == null -> stringResource(R.string.models_levels_unset)
-                levels.isEmpty() -> stringResource(R.string.models_levels_set, stringResource(R.string.models_levels_none))
-                else -> stringResource(R.string.models_levels_set, levels.joinToString(", "))
-            }
-            CellBox(
-                width = EFFORT_WIDTH,
-                enabled = !selecting,
-                onClick = { onEdit(Editing.Levels(id)) },
-                modifier = Modifier.semantics { contentDescription = effort },
-            ) {
-                // Lit while the model has its own levels, faint while it follows the global ones.
-                Icon(
-                    PsychologyIcon,
-                    contentDescription = null,
-                    tint = if (levels != null) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.35f),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            CellBox(width = VISIBLE_WIDTH, enabled = !selecting, onClick = onToggleHidden) {
-                Icon(
-                    if (profile.hidden) VisibilityOffIcon else VisibilityIcon,
-                    contentDescription = stringResource(
-                        if (profile.hidden) R.string.models_show else R.string.models_hide,
-                    ),
-                    tint = if (profile.hidden) colors.onSurfaceVariant.copy(alpha = 0.6f) else colors.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+        }
+        CellBox(width = CONTEXT_WIDTH, color = rowColor, enabled = !selecting, onClick = { onEdit(Editing.Context(id)) }) {
+            Text(
+                profile.contextSize?.let(::compactTokens) ?: unset,
+                style = text,
+                color = if (profile.contextSize != null) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        val levels = profile.levels
+        val effort = when {
+            levels == null -> stringResource(R.string.models_levels_unset)
+            levels.isEmpty() -> stringResource(R.string.models_levels_set, stringResource(R.string.models_levels_none))
+            else -> stringResource(R.string.models_levels_set, levels.joinToString(", "))
+        }
+        CellBox(
+            width = EFFORT_WIDTH,
+            color = rowColor,
+            enabled = !selecting,
+            onClick = { onEdit(Editing.Levels(id)) },
+            modifier = Modifier.semantics { contentDescription = effort },
+        ) {
+            // Lit while the model has its own levels, faint while it follows the global ones.
+            Icon(
+                PsychologyIcon,
+                contentDescription = null,
+                tint = if (levels != null) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.35f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        CellBox(width = VISIBLE_WIDTH, color = rowColor, enabled = !selecting, onClick = onToggleHidden) {
+            Icon(
+                if (profile.hidden) VisibilityOffIcon else VisibilityIcon,
+                contentDescription = stringResource(
+                    if (profile.hidden) R.string.models_show else R.string.models_hide,
+                ),
+                tint = if (profile.hidden) colors.onSurfaceVariant.copy(alpha = 0.6f) else colors.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }
@@ -747,6 +754,7 @@ private fun ProfileRow(
 @Composable
 private fun CellBox(
     width: Dp,
+    color: Color,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -757,7 +765,7 @@ private fun CellBox(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(4.dp))
+            .background(color)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
     ) { content() }
 }
