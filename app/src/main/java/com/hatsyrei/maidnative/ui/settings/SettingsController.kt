@@ -14,6 +14,7 @@ import com.hatsyrei.maidnative.data.remote.Retry
 import com.hatsyrei.maidnative.data.store.AvatarStore
 import com.hatsyrei.maidnative.data.store.NameplateStore
 import com.hatsyrei.maidnative.domain.EndpointModels
+import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.PromptPreset
 import com.hatsyrei.maidnative.domain.Sampling
 import com.hatsyrei.maidnative.domain.Thinking
@@ -180,10 +181,10 @@ internal class SettingsController(
      * app is pointed at reuses the list already loaded; any other is asked on
      * the spot, with the key saved for it, at the URL saved with it.
      */
-    suspend fun listModels(preset: SettingsRepository.EndpointPreset): Result<List<String>> {
+    suspend fun listModels(preset: SettingsRepository.EndpointPreset): Result<Map<String, Modalities>> {
         val s = state.value.settings
         if (preset.matches(s.baseURL, s.apiKey) && state.value.models.isNotEmpty()) {
-            return Result.success(state.value.models)
+            return Result.success(state.value.run { models.associateWith { modalities[it] ?: Modalities.UNKNOWN } })
         }
         if (!preset.keyReadable) {
             return Result.failure(IllegalStateException(text(R.string.notice_preset_key_unreadable, preset.name)))
@@ -194,7 +195,8 @@ internal class SettingsController(
         return try {
             Result.success(
                 withContext(Dispatchers.IO) {
-                    client.listModels(OpenAiClient.Config(preset.baseURL, preset.apiKey, "")).map { it.id }
+                    client.listModels(OpenAiClient.Config(preset.baseURL, preset.apiKey, ""))
+                        .associate { it.id to it.modalities }
                 },
             )
         } catch (e: CancellationException) {

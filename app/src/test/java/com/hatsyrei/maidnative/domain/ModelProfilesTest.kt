@@ -21,6 +21,19 @@ class ModelProfilesTest {
     }
 
     @Test
+    fun `modalities set by the user win over the endpoint's, each on its own, and survive storage`() {
+        val set = models.update("chat") { it.copy(modalities = Modalities(vision = Support.YES)) }
+            .update("embed") { it.copy(modalities = Modalities(vision = Support.NO, audio = Support.NO)) }
+        val decoded = EndpointModels.decode(JSONObject(set.encode()!!.toString()))
+        assertEquals(set, decoded)
+        val reported = Modalities(vision = Support.NO, audio = Support.NO)
+        assertEquals(Modalities(Support.YES, Support.NO), decoded.modalities("chat", reported))
+        assertEquals(Modalities(Support.YES, Support.UNKNOWN), decoded.modalities("chat", Modalities.UNKNOWN))
+        assertEquals(Modalities(Support.NO, Support.NO), decoded.modalities("embed", Modalities(Support.YES, Support.YES)))
+        assertEquals(reported, decoded.modalities("other", reported))
+    }
+
+    @Test
     fun `nothing set stores nothing, and absent reads as nothing set`() {
         assertNull(EndpointModels().encode())
         assertEquals(EndpointModels(), EndpointModels.decode(null))

@@ -73,9 +73,16 @@
         <item quantity="other">Forget what is set for %d models on this endpoint?</item>
     </plurals>
     <string name="models_name_title">Display name</string>
-    <string name="models_name_description">Shown in place of model name.</string>
     <string name="models_context_description">The context window this endpoint gives the model, in tokens. Leave empty for none.</string>
     <string name="models_levels_title">Effort levels</string>
+    <string name="models_input_auto">Auto</string>
+    <string name="models_input_yes">Yes</string>
+    <string name="models_input_no">No</string>
+    <string name="models_input_title">Modality</string>
+    <string name="models_input_description">What the model accepts. Auto follows what the endpoint reports.</string>
+    <string name="models_input_reported_yes">Reported: yes</string>
+    <string name="models_input_reported_no">Reported: no</string>
+    <string name="models_input_reported_none">Not reported</string>
     <string name="models_remove">Remove</string>
     <string name="models_remove_title">Remove row</string>
     <string name="models_remove_message">Forget what is set for %1$s on this endpoint?</string>

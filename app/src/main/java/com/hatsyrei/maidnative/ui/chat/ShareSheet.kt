@@ -84,7 +84,9 @@ internal fun ShareSheet(
     onDismiss: () -> Unit,
 ) {
     val listed = rememberShownModels(state)
-    val models = remember(share, listed, state.modalities) { share.models(listed, state.modalities) }
+    val models = remember(share, listed, state.modalities, state.endpointModels) {
+        share.models(listed, state::modalitiesOf)
+    }
     var picked by remember { mutableStateOf<String?>(null) }
     val current = state.settings.model
     val model = picked?.takeIf { it in models } ?: current.takeIf { it in models } ?: models.singleOrNull()

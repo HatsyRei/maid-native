@@ -18,7 +18,7 @@ enum class Support {
     val permitted: Boolean get() = this != NO
 }
 
-/** What the active model accepts as *input*, beyond text. */
+/** What a model accepts as *input*, beyond text. */
 @Immutable
 data class Modalities(
     val vision: Support = Support.UNKNOWN,
@@ -32,6 +32,12 @@ data class Modalities(
             Attachment.Kind.TEXT -> true
         }
     }
+
+    /** These where they say anything, [reported] where they are UNKNOWN. */
+    fun over(reported: Modalities): Modalities = Modalities(
+        vision = if (vision == Support.UNKNOWN) reported.vision else vision,
+        audio = if (audio == Support.UNKNOWN) reported.audio else audio,
+    )
 
     companion object {
         val UNKNOWN = Modalities()

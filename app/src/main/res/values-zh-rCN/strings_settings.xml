@@ -71,9 +71,16 @@
         <item quantity="other">清除此接口上为 %d 个模型设置的内容?</item>
     </plurals>
     <string name="models_name_title">显示名称</string>
-    <string name="models_name_description">代替模型名称显示。</string>
     <string name="models_context_description">该接口为此模型提供的上下文窗口(token 数)。留空表示不设置。</string>
     <string name="models_levels_title">强度等级</string>
+    <string name="models_input_auto">自动</string>
+    <string name="models_input_yes">支持</string>
+    <string name="models_input_no">不支持</string>
+    <string name="models_input_title">模态</string>
+    <string name="models_input_description">模型接受的输入类型。“自动”以接口报告的为准。</string>
+    <string name="models_input_reported_yes">接口报告：支持</string>
+    <string name="models_input_reported_no">接口报告：不支持</string>
+    <string name="models_input_reported_none">接口未报告</string>
     <string name="models_remove">移除</string>
     <string name="models_remove_title">移除行</string>
     <string name="models_remove_message">清除此接口上为 %1$s 设置的内容?</string>

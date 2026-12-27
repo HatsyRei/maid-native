@@ -75,6 +75,7 @@ data class ChatUiState(
     val models: List<String> = emptyList(),
     /** What the user set for the models of the active endpoint, when it is a saved one. */
     val endpointModels: EndpointModels = EndpointModels(),
+    /** What the endpoint reports; [modalitiesOf] adds the user's own settings. */
     val modalities: Map<String, Modalities> = emptyMap(),
     val pendingAttachments: List<Attachment> = emptyList(),
     /** Linked on the next message; the grant is already held. */
@@ -125,12 +126,16 @@ data class ChatUiState(
         get() = FileTools.name in settings.enabledTools
 
     /**
-     * Capabilities of the model that would receive the next message. Absent
-     * from the map means the endpoint never described it, which stays UNKNOWN
-     * rather than becoming a denial.
+     * What [model] accepts: what the user set for it, else what the endpoint
+     * reports. Absent from the map means the endpoint never described it,
+     * which stays UNKNOWN rather than becoming a denial.
      */
+    fun modalitiesOf(model: String): Modalities =
+        endpointModels.modalities(model, modalities[model] ?: Modalities.UNKNOWN)
+
+    /** Capabilities of the model that would receive the next message. */
     val activeModalities: Modalities
-        get() = modalities[settings.model] ?: Modalities.UNKNOWN
+        get() = modalitiesOf(settings.model)
 }
 
 /** What another app shared: [files] are only copied once the user picks a chat. */
@@ -141,9 +146,9 @@ data class Share(val files: List<SharedFile>, val text: String) {
     /** Nothing in it can go into a chat. */
     val empty: Boolean get() = kinds.isEmpty() && text.isBlank()
 
-    /** The ones of [models] that can take everything shared, as far as the endpoint says. */
-    fun models(models: List<String>, modalities: Map<String, Modalities>): List<String> =
-        models.filter { (modalities[it] ?: Modalities.UNKNOWN).permits(kinds) }
+    /** The ones of [models] that can take everything shared, as far as is known. */
+    fun models(models: List<String>, modalitiesOf: (String) -> Modalities): List<String> =
+        models.filter { modalitiesOf(it).permits(kinds) }
 }
 
 /**

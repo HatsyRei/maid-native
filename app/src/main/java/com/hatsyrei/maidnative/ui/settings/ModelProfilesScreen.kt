@@ -57,9 +57,13 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +71,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,7 +113,9 @@ import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository.EndpointPreset
 import com.hatsyrei.maidnative.domain.ContextLimit
 import com.hatsyrei.maidnative.domain.EndpointModels
+import com.hatsyrei.maidnative.domain.Modalities
 import com.hatsyrei.maidnative.domain.ModelProfile
+import com.hatsyrei.maidnative.domain.Support
 import com.hatsyrei.maidnative.domain.Thinking
 import com.hatsyrei.maidnative.ui.chat.BelowAnchorPositionProvider
 import com.hatsyrei.maidnative.ui.chat.ConfirmDialog
@@ -120,6 +127,8 @@ import com.hatsyrei.maidnative.ui.common.ScrollThumb
 import com.hatsyrei.maidnative.ui.common.TextInputDialog
 import com.hatsyrei.maidnative.ui.common.scrollIndicator
 import com.hatsyrei.maidnative.ui.icons.AddIcon
+import com.hatsyrei.maidnative.ui.icons.AudiotrackIcon
+import com.hatsyrei.maidnative.ui.icons.ImageIcon
 import com.hatsyrei.maidnative.ui.icons.PsychologyIcon
 import com.hatsyrei.maidnative.ui.icons.SelectAllIcon
 import com.hatsyrei.maidnative.ui.icons.VisibilityIcon
@@ -129,7 +138,7 @@ import com.hatsyrei.maidnative.ui.icons.VisibilityOffIcon
 private sealed interface Editing {
     val id: String
 
-    data class Name(override val id: String) : Editing
+    data class Model(override val id: String) : Editing
     data class Context(override val id: String) : Editing
     data class Levels(override val id: String) : Editing
     data class Remove(override val id: String) : Editing
@@ -151,7 +160,7 @@ internal fun ModelProfilesScreen(
     activeApiKey: String,
     globalLevels: List<String>,
     onEdit: (presetId: String, transform: (EndpointModels) -> EndpointModels) -> Unit,
-    listModels: suspend (EndpointPreset) -> Result<List<String>>,
+    listModels: suspend (EndpointPreset) -> Result<Map<String, Modalities>>,
     onBack: () -> Unit,
 ) {
     var selectedId by rememberSaveable {
@@ -159,7 +168,7 @@ internal fun ModelProfilesScreen(
     }
     val preset = presets.firstOrNull { it.id == selectedId } ?: presets.firstOrNull()
     // Null while the endpoint is being asked.
-    var listing by remember(preset?.id) { mutableStateOf<Result<List<String>>?>(null) }
+    var listing by remember(preset?.id) { mutableStateOf<Result<Map<String, Modalities>>?>(null) }
     LaunchedEffect(preset?.id) { if (preset != null) listing = listModels(preset) }
     var editing by remember { mutableStateOf<Editing?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -184,7 +193,7 @@ internal fun ModelProfilesScreen(
     val names = remember(preset?.models) { preset?.models?.names.orEmpty() }
     val shown = filterModels(ids, query.text.toString(), names)
 
-    val listed = remember(listing) { listing?.getOrNull()?.toSet() }
+    val listed = remember(listing) { listing?.getOrNull() }
     // Held so the bar fading out on leaving a selection keeps its count instead of reading 0.
     var lastCount by remember { mutableIntStateOf(0) }
     if (selecting) lastCount = selected.size
@@ -291,7 +300,7 @@ internal fun ModelProfilesScreen(
                 profiles = profiles,
                 shown = shown,
                 empty = profiles.isEmpty(),
-                listed = listed,
+                listed = listed?.keys,
                 selected = selected,
                 onToggleHidden = { id -> onEdit(preset.id) { m -> m.update(id) { it.copy(hidden = !it.hidden) } } },
                 onPick = { id -> picked = if (id in selected) (selected - id).toList() else (selected + id).toList() },
@@ -331,23 +340,16 @@ internal fun ModelProfilesScreen(
     val edit: (transform: (EndpointModels) -> EndpointModels) -> Unit = { onEdit(preset.id, it) }
     val profile = editing?.let { profiles[it.id] } ?: ModelProfile()
     when (val e = editing) {
-        is Editing.Name -> TextInputDialog(
-            title = stringResource(R.string.models_name_title),
-            initial = profile.displayName.orEmpty(),
-            confirmLabel = stringResource(R.string.action_save),
+        is Editing.Model -> ModelDialog(
+            model = e.id,
+            profile = profile,
+            reported = listed?.get(e.id) ?: Modalities.UNKNOWN,
             onDismiss = { editing = null },
-            onConfirm = { name ->
-                edit { m -> m.update(e.id) { it.copy(displayName = EndpointModels.cleanName(name)) } }
+            onConfirm = { name, modalities ->
+                edit { m -> m.update(e.id) { it.copy(displayName = name, modalities = modalities) } }
                 editing = null
             },
-            description = stringResource(R.string.models_name_description),
-            subject = e.id,
-            valid = { true },
-            neutralButton = {
-                TextButton(onClick = { editing = Editing.Remove(e.id) }) {
-                    Text(stringResource(R.string.models_remove), color = MaterialTheme.colorScheme.error)
-                }
-            },
+            onRemove = { editing = Editing.Remove(e.id) },
         )
         is Editing.Context -> TextInputDialog(
             title = stringResource(R.string.properties_context_size),
@@ -399,7 +401,7 @@ internal fun ModelProfilesScreen(
         )
     }
     if (adding) {
-        val unconfigured = listing?.getOrNull().orEmpty().filter { it !in profiles }
+        val unconfigured = listed?.keys.orEmpty().filter { it !in profiles }
         AddModelsDialog(
             models = unconfigured,
             onDismiss = { adding = false },
@@ -621,7 +623,7 @@ private fun HeaderCell(text: String, align: TextAlign, modifier: Modifier) {
 }
 
 /**
- * Name over id on the left, which edits the name; then the context cell, the
+ * Name over id on the left, which edits the name and modalities; then the context cell, the
  * effort cell (an icon, lit while the model has its own levels) and the
  * visibility toggle. In the app's smallest text, with cells as tall as the row
  * rather than full touch targets, so many rows fit. Each cell has its own fill,
@@ -674,7 +676,7 @@ private fun ProfileRow(
                         Modifier
                     } else {
                         Modifier.combinedClickable(
-                            onClick = { onEdit(Editing.Name(id)) },
+                            onClick = { onEdit(Editing.Model(id)) },
                             onLongClick = onPick,
                             onLongClickLabel = stringResource(R.string.models_select),
                         )
@@ -881,6 +883,138 @@ private fun LevelsDialog(
         },
     )
 }
+
+/**
+ * A model's display name (blank shows the id) and what it accepts beyond text.
+ * Auto goes by what the endpoint reports, shown beside each type; Yes and No
+ * hold whatever it says.
+ */
+@Composable
+private fun ModelDialog(
+    model: String,
+    profile: ModelProfile,
+    reported: Modalities,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String?, modalities: Modalities) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val name = rememberTextFieldState(profile.displayName.orEmpty())
+    var modalities by remember { mutableStateOf(profile.modalities) }
+    val nameLabel = stringResource(R.string.models_name_title)
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.models_col_model)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(nameLabel, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    model,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+                OutlinedTextField(
+                    state = name,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = nameLabel },
+                )
+                Text(
+                    stringResource(R.string.models_input_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(
+                    stringResource(R.string.models_input_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                SupportChoice(stringResource(R.string.chat_attach_image), ImageIcon, modalities.vision, reported.vision) {
+                    modalities = modalities.copy(vision = it)
+                }
+                SupportChoice(stringResource(R.string.chat_attach_audio), AudiotrackIcon, modalities.audio, reported.audio) {
+                    modalities = modalities.copy(audio = it)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(EndpointModels.cleanName(name.text.toString()), modalities) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+        neutralButton = {
+            TextButton(onClick = onRemove) {
+                Text(stringResource(R.string.models_remove), color = MaterialTheme.colorScheme.error)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SupportChoice(
+    label: String,
+    icon: ImageVector,
+    value: Support,
+    reported: Support,
+    onChange: (Support) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(
+                    when (reported) {
+                        Support.YES -> R.string.models_input_reported_yes
+                        Support.NO -> R.string.models_input_reported_no
+                        Support.UNKNOWN -> R.string.models_input_reported_none
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        // As the tool permissions: without this M3 pads each segment out to a 48dp touch target.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SUPPORT_CHOICES.forEachIndexed { index, choice ->
+                    SegmentedButton(
+                        selected = value == choice,
+                        onClick = { onChange(choice) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = SUPPORT_CHOICES.size),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = colors.surfaceVariant,
+                            activeContentColor = colors.onSurfaceVariant,
+                        ),
+                        icon = {},
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (choice) {
+                                        Support.UNKNOWN -> R.string.models_input_auto
+                                        Support.YES -> R.string.models_input_yes
+                                        Support.NO -> R.string.models_input_no
+                                    },
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        },
+                        modifier = Modifier.height(32.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val SUPPORT_CHOICES = listOf(Support.UNKNOWN, Support.YES, Support.NO)
 
 /** Picks every row in view, or drops them all once all are picked; lit while they are. */
 @Composable
