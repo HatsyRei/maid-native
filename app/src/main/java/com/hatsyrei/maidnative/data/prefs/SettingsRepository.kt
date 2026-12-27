@@ -680,6 +680,9 @@ class SettingsRepository(private val context: Context) {
         const val NAMEPLATE_NONE = "none"
         const val NAMEPLATE_BLOSSOM = "blossom"
         const val NAMEPLATE_TWILIGHT = "twilight"
+        const val NAMEPLATE_MOONFLOWER = "moonflower"
+        const val NAMEPLATE_NEON_CLOUDS = "neon-clouds"
+        const val NAMEPLATE_SUNFLOWER = "sunflower"
         const val NAMEPLATE_CUSTOM = "custom"
         const val DEFAULT_NAMEPLATE = NAMEPLATE_NONE
 

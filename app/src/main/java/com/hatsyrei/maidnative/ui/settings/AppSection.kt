@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.hatsyrei.maidnative.R
 import com.hatsyrei.maidnative.data.prefs.SettingsRepository
 import com.hatsyrei.maidnative.ui.theme.LocalNameplate
+import com.hatsyrei.maidnative.ui.theme.NAMEPLATE_PRESETS
 
 /** App-wide preferences: language, accent colour, surface tint, composer pill artwork. */
 @Composable
@@ -80,18 +82,16 @@ internal fun AppSection(
             onClick = { actions.setNameplate(SettingsRepository.NAMEPLATE_NONE) },
             label = stringResource(R.string.theme_nameplate_none),
         )
-        NameplateOption(
-            painter = painterResource(R.drawable.nameplate_blossom),
-            selected = nameplate == SettingsRepository.NAMEPLATE_BLOSSOM,
-            onClick = { actions.setNameplate(SettingsRepository.NAMEPLATE_BLOSSOM) },
-            label = stringResource(R.string.theme_nameplate_blossom),
-        )
-        NameplateOption(
-            painter = painterResource(R.drawable.nameplate_twilight),
-            selected = nameplate == SettingsRepository.NAMEPLATE_TWILIGHT,
-            onClick = { actions.setNameplate(SettingsRepository.NAMEPLATE_TWILIGHT) },
-            label = stringResource(R.string.theme_nameplate_twilight),
-        )
+        NAMEPLATE_PRESETS.forEach { preset ->
+            NameplateOption(
+                painter = painterResource(preset.art),
+                // The art sits at the right end; the middle is mostly black.
+                alignment = AbsoluteAlignment.CenterRight,
+                selected = nameplate == preset.key,
+                onClick = { actions.setNameplate(preset.key) },
+                label = stringResource(preset.label),
+            )
+        }
         val custom = nameplate == SettingsRepository.NAMEPLATE_CUSTOM
         NameplateOption(
             // Only the active choice is decoded, so a stored custom image has no
@@ -117,6 +117,7 @@ private fun NameplateOption(
     selected: Boolean,
     onClick: () -> Unit,
     painter: Painter? = null,
+    alignment: Alignment = Alignment.Center,
     label: String,
     icon: Boolean = false,
 ) {
@@ -147,6 +148,7 @@ private fun NameplateOption(
                     painter = painter,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
+                    alignment = alignment,
                     contentScale = ContentScale.Crop,
                 )
             }

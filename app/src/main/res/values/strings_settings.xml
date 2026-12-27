@@ -146,6 +146,9 @@
     <string name="theme_nameplate_none">None</string>
     <string name="theme_nameplate_blossom">Blossom</string>
     <string name="theme_nameplate_twilight">Twilight</string>
+    <string name="theme_nameplate_moonflower">Moonflower</string>
+    <string name="theme_nameplate_neon_clouds">Neon clouds</string>
+    <string name="theme_nameplate_sunflower">Sunflower</string>
     <string name="theme_choose">Choose</string>
     <string name="theme_choose_image">Choose an image</string>
     <string name="theme_composer_hint">Fades out while you type. Images are cropped to the pill and copied into the app.</string>

@@ -143,6 +143,9 @@
     <string name="theme_nameplate_none">无</string>
     <string name="theme_nameplate_blossom">花语</string>
     <string name="theme_nameplate_twilight">暮光</string>
+    <string name="theme_nameplate_moonflower">月光花</string>
+    <string name="theme_nameplate_neon_clouds">霓云</string>
+    <string name="theme_nameplate_sunflower">向日葵</string>
     <string name="theme_choose">选择</string>
     <string name="theme_choose_image">选择图片</string>
     <string name="theme_composer_hint">输入时逐渐淡出。图片会裁剪以适应输入框，并复制到应用内保存。</string>
