@@ -1,0 +1,4 @@
+- Certificates you've installed on your device are now trusted, so endpoints behind a private CA work.
+- The table in Settings > Endpoint > Advanced is wider.
+- Name new chats and Enable autoscroll are now chips: Autotitle and Autoscroll.
+- Archiving a chat now shows a confirmation.
