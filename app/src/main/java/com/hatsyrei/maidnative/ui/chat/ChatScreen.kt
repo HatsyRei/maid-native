@@ -1,6 +1,7 @@
 package com.hatsyrei.maidnative.ui.chat
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -93,6 +95,9 @@ fun ChatScreen(
     var relinking by remember { mutableStateOf<Pair<String, LinkedFile>?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val archivedMessage = stringResource(R.string.drawer_archive_title)
+    var archivedToast by remember { mutableStateOf<Toast?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -170,7 +175,14 @@ fun ChatScreen(
                     onSelect = actions.selectChat,
                     onNewChat = actions.newChat,
                     onPin = actions.setPinned,
-                    onArchive = actions.setArchived,
+                    onArchive = { id, archived ->
+                        actions.setArchived(id, archived)
+                        if (archived) {
+                            // Replaced rather than queued when archiving several in a row.
+                            archivedToast?.cancel()
+                            archivedToast = Toast.makeText(context, archivedMessage, Toast.LENGTH_SHORT).also { it.show() }
+                        }
+                    },
                     onShowArchive = actions.showArchive,
                     onRename = { id, title -> dialog = ChatDialog.Rename(id, title) },
                     onDeleteChat = { id -> dialog = ChatDialog.DeleteChat(id) },
