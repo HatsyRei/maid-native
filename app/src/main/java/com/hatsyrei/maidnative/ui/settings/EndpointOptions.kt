@@ -7,13 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,28 +30,6 @@ import com.hatsyrei.maidnative.ui.icons.ReplayIcon
 import java.text.DecimalFormat
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-/** Lets plain-HTTP endpoints, MCP servers and search engines be contacted. */
-@Composable
-internal fun AllowHttpChip(allowed: Boolean, onToggle: (Boolean) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    FilterChip(
-        selected = allowed,
-        onClick = { onToggle(!allowed) },
-        label = { Text(stringResource(R.string.settings_allow_http_chip)) },
-        leadingIcon = if (allowed) {
-            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        } else {
-            null
-        },
-        // The same fill as the other chips in Settings once switched on.
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colors.surfaceVariant,
-            selectedLabelColor = colors.onSurfaceVariant,
-            selectedLeadingIconColor = colors.onSurfaceVariant,
-        ),
-    )
-}
 
 /** Opens the retry dialog; filled with the count while retrying is on, like the sampling chips. */
 @Composable

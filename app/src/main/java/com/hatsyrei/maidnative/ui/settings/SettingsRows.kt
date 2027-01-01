@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -83,4 +87,26 @@ internal fun SwitchRow(
         // The row handles the toggle, so the switch is display-only.
         Switch(checked = checked, onCheckedChange = null)
     }
+}
+
+/** A one-tap setting whose name says enough to go without a summary; checked and filled while on. */
+@Composable
+internal fun ToggleChip(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = checked,
+        onClick = { onCheckedChange(!checked) },
+        label = { Text(label) },
+        leadingIcon = if (checked) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
+        // The same fill as the other chips in Settings once switched on.
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = colors.surfaceVariant,
+            selectedLabelColor = colors.onSurfaceVariant,
+            selectedLeadingIconColor = colors.onSurfaceVariant,
+        ),
+    )
 }

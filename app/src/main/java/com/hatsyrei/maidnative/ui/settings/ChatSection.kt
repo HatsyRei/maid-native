@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -147,18 +148,18 @@ internal fun ChatSection(
 
     DefaultSystemPrompt(prompt = systemPrompt, presets = promptPresets, actions = actions)
 
-    SwitchRow(
-        title = stringResource(R.string.settings_auto_title),
-        summary = stringResource(R.string.settings_auto_title_summary),
-        checked = autoTitle,
-        onCheckedChange = actions.setAutoTitle,
-    )
-    SwitchRow(
-        title = stringResource(R.string.settings_auto_scroll),
-        summary = stringResource(R.string.settings_auto_scroll_summary),
-        checked = autoScroll,
-        onCheckedChange = actions.setAutoScroll,
-    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToggleChip(
+            label = stringResource(R.string.settings_auto_title),
+            checked = autoTitle,
+            onCheckedChange = actions.setAutoTitle,
+        )
+        ToggleChip(
+            label = stringResource(R.string.settings_auto_scroll),
+            checked = autoScroll,
+            onCheckedChange = actions.setAutoScroll,
+        )
+    }
 }
 
 /** What leaves the app with an export. */

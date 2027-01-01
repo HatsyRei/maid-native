@@ -207,9 +207,11 @@ fun SettingsScreen(
             }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AllowHttpChip(
-                    allowed = state.settings.allowCleartext,
-                    onToggle = {
+                // Also covers MCP servers and search engines.
+                ToggleChip(
+                    label = stringResource(R.string.settings_allow_http_chip),
+                    checked = state.settings.allowCleartext,
+                    onCheckedChange = {
                         focusManager.clearFocus()
                         actions.setAllowCleartext(it)
                     },
