@@ -58,6 +58,7 @@ Click any screenshot to view it full size.</sub>
 
 **Endpoints & models**
 - Works with any OpenAI-compatible endpoint
+- HTTPS with a private CA works once its certificate is installed in Android's settings
 - Easy LAN scan to quickly find server hosted locally
 - Endpoint presets and a quick model picker
 - Per-model display names, context sizes, effort levels, modalities and hiding for saved endpoints
