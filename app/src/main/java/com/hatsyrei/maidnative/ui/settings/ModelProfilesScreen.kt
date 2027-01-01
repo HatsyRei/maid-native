@@ -276,17 +276,19 @@ internal fun ModelProfilesScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = 16.dp),
         ) {
+            val inset = Modifier.padding(horizontal = PAGE_MARGIN)
             if (preset == null) {
                 Text(
                     stringResource(R.string.models_no_presets),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = inset,
                 )
                 return@Column
             }
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+            Box(contentAlignment = Alignment.Center, modifier = inset.fillMaxWidth()) {
                 EndpointPicker(presets, preset, loading = listing == null, onSelect = { selectedId = it.id })
             }
             listing?.exceptionOrNull()?.let {
@@ -294,6 +296,7 @@ internal fun ModelProfilesScreen(
                     it.message ?: it.toString(),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
+                    modifier = inset,
                 )
             }
             ProfileTable(
@@ -307,13 +310,15 @@ internal fun ModelProfilesScreen(
                 onCell = { editing = it },
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(horizontal = TABLE_MARGIN),
             )
             // Slides up above the switch while a selection is open. Text only, so three fit across a phone.
             AnimatedVisibility(
                 visible = selecting,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
+                modifier = inset,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActionButton(stringResource(R.string.models_hide_confirm), Modifier.weight(1f)) {
@@ -327,12 +332,14 @@ internal fun ModelProfilesScreen(
                     }
                 }
             }
-            SwitchRow(
-                title = stringResource(R.string.models_whitelist),
-                summary = stringResource(R.string.models_whitelist_summary),
-                checked = preset.models.onlyConfigured,
-                onCheckedChange = { on -> onEdit(preset.id) { it.copy(onlyConfigured = on) } },
-            )
+            Box(inset) {
+                SwitchRow(
+                    title = stringResource(R.string.models_whitelist),
+                    summary = stringResource(R.string.models_whitelist_summary),
+                    checked = preset.models.onlyConfigured,
+                    onCheckedChange = { on -> onEdit(preset.id) { it.copy(onlyConfigured = on) } },
+                )
+            }
         }
     }
 
@@ -517,6 +524,11 @@ private fun EndpointPicker(
         }
     }
 }
+
+private val PAGE_MARGIN = 16.dp
+
+/** Narrower than the page's, since the model names need the width. */
+private val TABLE_MARGIN = 4.dp
 
 // The model column takes what is left; the others are as narrow as their content.
 private val CONTEXT_WIDTH = 56.dp
